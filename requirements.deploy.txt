@@ -8,6 +8,7 @@ redis==5.0.1
 aiohttp==3.9.1
 pydantic==2.5.2
 python-jose[cryptography]==3.3.0
+PyJWT==2.10.1
 passlib[bcrypt]==1.7.4
 python-dotenv==1.0.0
 loguru==0.7.2
