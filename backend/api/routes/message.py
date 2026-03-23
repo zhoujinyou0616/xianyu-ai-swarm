@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
@@ -10,7 +11,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-sys.path.insert(0, '/Users/eugene/ownerspace/xianyu-ai-swarm')
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from database import Customer, Message as DBMessage, SessionLocal
 from backend.api.routes.config import get_current_ai_config, get_current_negotiation_config

@@ -7,11 +7,14 @@ import asyncio
 import json
 from datetime import datetime
 from typing import Dict, Any, List, Optional
+from pathlib import Path
 from redis import Redis
 from loguru import logger
 
 import sys
-sys.path.append('/Users/eugene/ownerspace/xianyu-ai-swarm')
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from base_agent import BaseAgent
 from redis_config import RedisConfig

@@ -4,7 +4,11 @@ AI Agent 协调器
 """
 
 import sys
-sys.path.insert(0, '/Users/eugene/ownerspace/xianyu-ai-swarm')
+from pathlib import Path
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from typing import Dict, Any, Optional
 from loguru import logger

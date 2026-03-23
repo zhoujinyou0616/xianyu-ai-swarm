@@ -1,0 +1,15 @@
+[Unit]
+Description=Xianyu AI API
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/apps/xianyu-ai-swarm/current
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/apps/xianyu-ai-swarm/venv/bin/uvicorn backend.api.main:app --host 127.0.0.1 --port 13000
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

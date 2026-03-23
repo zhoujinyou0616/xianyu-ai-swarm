@@ -4,9 +4,12 @@ from pydantic import BaseModel
 from typing import List, Optional
 from datetime import datetime
 from sqlalchemy.orm import Session
+from pathlib import Path
 import sys
 
-sys.path.insert(0, '/Users/eugene/ownerspace/xianyu-ai-swarm')
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
 
 from database import SessionLocal, Customer, Transaction, Message
 from backend.api.database import get_db_session
