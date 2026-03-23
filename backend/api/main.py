@@ -1,14 +1,15 @@
-"""
-闲鱼 AI 客服系统 - FastAPI 主入口
-提供 RESTful API 和 WebSocket 实时推送
-"""
+"""闲鱼 AI 客服系统 - FastAPI 主入口."""
 
 from fastapi import FastAPI, WebSocket
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 from pathlib import Path
 import sys
 import uuid
+
+from backend.api.auth_utils import decode_token, extract_bearer_token
+from backend.settings import REQUIRE_AUTH, parse_cors_origins
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
@@ -16,6 +17,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 # 导入路由
 from backend.api.routes import (
+    account,
     auth,
     config,
     customer,
@@ -43,14 +45,45 @@ app = FastAPI(
 # 配置 CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=parse_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
+@app.middleware("http")
+async def auth_middleware(request, call_next):
+    if not REQUIRE_AUTH:
+        return await call_next(request)
+
+    path = request.url.path
+    public_prefixes = (
+        "/health",
+        "/docs",
+        "/redoc",
+        "/openapi.json",
+        "/api/v1/auth/login",
+        "/api/v1/auth/register",
+        "/",
+    )
+    if path in public_prefixes or path.startswith("/docs/") or path.startswith("/redoc/"):
+        return await call_next(request)
+
+    if path.startswith("/api/") or path.startswith("/ws"):
+        try:
+            token = extract_bearer_token(request.headers.get("Authorization"))
+            decode_token(token)
+        except Exception as exc:
+            detail = getattr(exc, "detail", "未认证")
+            status_code = getattr(exc, "status_code", 401)
+            return JSONResponse({"detail": detail}, status_code=status_code)
+
+    return await call_next(request)
+
 # 注册路由
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["认证"])
+app.include_router(account.router, prefix="/api/v1/accounts", tags=["账号"])
 app.include_router(message.router, prefix="/api/v1/messages", tags=["消息"])
 app.include_router(product.router, prefix="/api/v1/products", tags=["商品"])
 app.include_router(customer.router, prefix="/api/v1/customers", tags=["客户"])
@@ -76,6 +109,7 @@ async def websocket_endpoint_with_user(websocket: WebSocket, user_id: str):
 
 @app.on_event("startup")
 async def startup_event():
+    auth.ensure_bootstrap_admin()
     logger.info("🚀 闲鱼 AI 客服系统 API 启动中...")
 
 @app.on_event("shutdown")

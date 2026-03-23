@@ -13,6 +13,8 @@ interface AIConfig {
   auto_reply: boolean;
   business_preset: string;
   model: string;
+  model_identifier: string;
+  model_base_url: string;
   max_discount: number;
   temperature: number;
   response_style: string;
@@ -40,11 +42,26 @@ const responseDelayOptions = [
   { value: 120, label: '2 分钟' },
 ];
 
+const modelOptions = [
+  {
+    value: 'qwen-flash',
+    label: '通义千问 Flash',
+    description: '阿里云百炼，适合低时延客服回复',
+  },
+  {
+    value: 'Doubao-1.5-lite-32k',
+    label: '豆包 1.5 Lite',
+    description: '火山引擎，支持对话和函数调用',
+  },
+];
+
 export default function AIConfigScreen() {
   const [config, setConfig] = useState<AIConfig>({
     auto_reply: true,
     business_preset: 'digital_3c',
-    model: 'doubao-pro-32k',
+    model: 'qwen-flash',
+    model_identifier: '',
+    model_base_url: '',
     max_discount: 15,
     temperature: 0.7,
     response_style: 'friendly',
@@ -293,23 +310,47 @@ export default function AIConfigScreen() {
           <Text style={styles.sectionTitle}>高级设置</Text>
           <Divider style={styles.divider} />
           <Text style={styles.fieldLabel}>AI 模型</Text>
-          <View style={styles.optionRow}>
-            {['doubao-pro-32k', 'gpt-4', 'claude-3'].map((model) => (
+          <View style={styles.modelList}>
+            {modelOptions.map((model) => (
               <Button
-                key={model}
-                mode={config.model === model ? 'contained' : 'outlined'}
-                onPress={() => setConfig((current) => ({ ...current, model }))}
+                key={model.value}
+                mode={config.model === model.value ? 'contained' : 'outlined'}
+                onPress={() => setConfig((current) => ({ ...current, model: model.value }))}
                 style={styles.modelButton}
               >
-                {model}
+                {model.label}
               </Button>
             ))}
           </View>
+          <Text style={styles.helperText}>
+            当前预设两种国内快模型：
+            {modelOptions.map((model) => `${model.label}（${model.description}）`).join('；')}
+          </Text>
           <TextInput
             mode="outlined"
             label="API Key"
             value={config.api_key}
             onChangeText={(value) => setConfig((current) => ({ ...current, api_key: value }))}
+            style={styles.input}
+          />
+          <TextInput
+            mode="outlined"
+            label="模型标识 / Endpoint ID"
+            value={config.model_identifier}
+            onChangeText={(value) =>
+              setConfig((current) => ({ ...current, model_identifier: value }))
+            }
+            style={styles.input}
+          />
+          <TextInput
+            mode="outlined"
+            label="模型服务地址（可选）"
+            value={config.model_base_url}
+            onChangeText={(value) =>
+              setConfig((current) => ({ ...current, model_base_url: value }))
+            }
+            autoCapitalize="none"
+            autoCorrect={false}
             style={styles.input}
           />
           <View style={styles.inlineFields}>
@@ -369,7 +410,8 @@ const styles = StyleSheet.create({
   presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12, marginBottom: 12 },
   presetButton: { borderRadius: 8 },
   presetDescription: { fontSize: 13, color: xianyuColors.textMuted, lineHeight: 20 },
-  modelButton: { borderRadius: 8, marginBottom: 8 },
+  modelList: { gap: 8, marginBottom: 12 },
+  modelButton: { borderRadius: 8 },
   helperText: { fontSize: 12, color: xianyuColors.textMuted, lineHeight: 18, marginTop: 4 },
   input: { backgroundColor: '#fff', marginBottom: 12 },
   inlineFields: { flexDirection: 'row', gap: 12 },

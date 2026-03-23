@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Avatar, Card, List } from 'react-native-paper';
 import { useNavigation } from '@react-navigation/native';
 import client from '../../api/client';
+import { useSession } from '../../context/SessionContext';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 
 interface OverviewStats {
@@ -15,6 +16,7 @@ interface OverviewStats {
 
 export default function SettingsScreen() {
   const navigation = useNavigation();
+  const { signOut } = useSession();
   const [stats, setStats] = useState<OverviewStats | null>(null);
 
   useEffect(() => {
@@ -58,6 +60,21 @@ export default function SettingsScreen() {
       ],
     },
   ] as const;
+
+  const handleLogout = () => {
+    Alert.alert('退出登录', '退出后将返回商家登录页', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '退出',
+        style: 'destructive',
+        onPress: () => {
+          signOut().catch(() => {
+            Alert.alert('退出失败', '请稍后重试');
+          });
+        },
+      },
+    ]);
+  };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -114,7 +131,7 @@ export default function SettingsScreen() {
         </Card>
       ))}
 
-      <TouchableOpacity style={styles.logout}>
+      <TouchableOpacity style={styles.logout} onPress={handleLogout}>
         <Text style={styles.logoutText}>退出登录</Text>
       </TouchableOpacity>
     </ScrollView>

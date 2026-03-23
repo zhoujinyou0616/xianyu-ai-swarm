@@ -1,5 +1,6 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 import { API_BASE_URL } from '../constants/api';
+import { getStoredApiBaseUrl, getStoredAuthToken } from '../lib/selfHostStorage';
 
 const client = axios.create({
   baseURL: API_BASE_URL,
@@ -8,7 +9,14 @@ const client = axios.create({
 });
 
 client.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => config,
+  async (config: InternalAxiosRequestConfig) => {
+    const [baseUrl, token] = await Promise.all([getStoredApiBaseUrl(), getStoredAuthToken()]);
+    config.baseURL = baseUrl ?? API_BASE_URL;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
   (error: AxiosError) => Promise.reject(error)
 );
 

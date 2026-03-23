@@ -7,20 +7,23 @@ from threading import Lock
 from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
+
+from backend.settings import CONFIG_PATH, ensure_data_dirs
 
 router = APIRouter()
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-STORE_DIR = BASE_DIR / "data"
-STORE_PATH = STORE_DIR / "app_config.json"
+STORE_DIR = CONFIG_PATH.parent
+STORE_PATH = CONFIG_PATH
 STORE_LOCK = Lock()
 
 DEFAULT_STATE: Dict[str, Dict[str, Any]] = {
     "ai": {
         "auto_reply": True,
         "business_preset": "digital_3c",
-        "model": "doubao-pro-32k",
+        "model": "qwen-flash",
+        "model_identifier": "",
+        "model_base_url": "",
         "response_style": "friendly",
         "temperature": 0.7,
         "max_discount": 15.0,
@@ -61,9 +64,13 @@ DEFAULT_STATE: Dict[str, Dict[str, Any]] = {
 
 
 class AIConfigUpdate(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
     auto_reply: Optional[bool] = None
     business_preset: Optional[str] = None
     model: Optional[str] = None
+    model_identifier: Optional[str] = None
+    model_base_url: Optional[str] = None
     response_style: Optional[str] = None
     temperature: Optional[float] = None
     max_discount: Optional[float] = None
@@ -110,6 +117,7 @@ class NotificationConfigUpdate(BaseModel):
 
 
 def _ensure_store_dir() -> None:
+    ensure_data_dirs()
     STORE_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -154,7 +162,9 @@ def _normalize_ai_state(raw: Dict[str, Any]) -> Dict[str, Any]:
     ai.update(raw or {})
     ai["auto_reply"] = bool(ai.get("auto_reply", True))
     ai["business_preset"] = str(ai.get("business_preset", "digital_3c"))
-    ai["model"] = str(ai.get("model", "doubao-pro-32k"))
+    ai["model"] = str(ai.get("model", "qwen-flash"))
+    ai["model_identifier"] = str(ai.get("model_identifier", ""))
+    ai["model_base_url"] = str(ai.get("model_base_url", ""))
     ai["response_style"] = str(ai.get("response_style", "friendly"))
     ai["temperature"] = float(ai.get("temperature", 0.7))
     ai["response_delay"] = int(ai.get("response_delay", 2))
@@ -211,6 +221,8 @@ def _expand_legacy_ai_response(ai: Dict[str, Any]) -> Dict[str, Any]:
         "auto_reply": ai["auto_reply"],
         "business_preset": ai["business_preset"],
         "model": ai["model"],
+        "model_identifier": ai["model_identifier"],
+        "model_base_url": ai["model_base_url"],
         "response_style": ai["response_style"],
         "temperature": ai["temperature"],
         "max_discount": ai["max_discount"],
@@ -300,6 +312,8 @@ async def update_ai_config(config: AIConfigUpdate):
             "auto_reply",
             "business_preset",
             "model",
+            "model_identifier",
+            "model_base_url",
             "response_style",
             "temperature",
             "response_delay",

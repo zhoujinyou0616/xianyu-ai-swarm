@@ -1,0 +1,18 @@
+FROM node:20-alpine AS builder
+
+WORKDIR /app
+COPY xianyu-web/package.json xianyu-web/yarn.lock ./
+RUN yarn install --frozen-lockfile
+
+COPY xianyu-web/ ./
+
+ENV VITE_BASE_PATH=/
+
+RUN yarn build
+
+FROM nginx:1.27-alpine
+COPY deploy/selfhost/nginx-admin.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/dist /usr/share/nginx/html
+
+EXPOSE 80
+

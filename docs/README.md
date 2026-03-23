@@ -20,6 +20,9 @@ docs/
 │   ├── XIANYU-UI-PREVIEW-FULL.html       # 完整预览（14个页面）⭐
 │   └── XIANYU-UI-STYLES.css              # CSS 样式代码
 │
+├── self-hosted/         # 🏢 商家自托管交付方案
+│   └── SELF-HOSTED-DEPLOYMENT.md         # 自托管架构、安装和风险评估
+│
 └── setup/               # ⚙️ 环境搭建
     ├── REACT-NATIVE-SETUP-GUIDE.md       # React Native 环境指南
     └── ANDROID-ENV-SETUP.sh              # Android 环境配置脚本

@@ -16,6 +16,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from database import Customer, Message as DBMessage, SessionLocal
+from backend.llm_provider import generate_customer_reply
 from backend.api.routes.config import get_current_ai_config, get_current_negotiation_config
 from backend.api.routes.template import (
     load_all_templates,
@@ -231,6 +232,36 @@ async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any
     customer_type = _pick_customer_level(customer)
     ai_config = get_current_ai_config()
     manual_review_reason = _needs_manual_review(msg.content or "", ai_config)
+    negotiation_space = _build_negotiation_space(customer)
+
+    try:
+        llm_result = await generate_customer_reply(
+            source_message=msg.content or "",
+            customer_payload=customer_payload,
+            ai_config=ai_config,
+            negotiation_space=negotiation_space,
+            manual_review_reason=manual_review_reason,
+        )
+        if llm_result and llm_result.get("reply"):
+            suggested_reply = _apply_ai_preferences(
+                str(llm_result["reply"]),
+                msg.content or "",
+                ai_config,
+                manual_review_reason,
+            )
+            return AssistantResponse(
+                customer_type=customer_type,
+                negotiation_space=negotiation_space,
+                suggested_reply=suggested_reply,
+                confidence=0.9,
+                source=f"llm:{llm_result['provider']}",
+                template_id=llm_result.get("model_id"),
+                customer=customer_payload,
+                manual_review_reason=manual_review_reason,
+                manual_review_label=MANUAL_REVIEW_LABELS.get(manual_review_reason),
+            ).model_dump()
+    except Exception:
+        pass
 
     try:
         from backend.ai_coordinator import get_coordinator
@@ -250,7 +281,7 @@ async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any
             )
             return AssistantResponse(
                 customer_type=customer_type,
-                negotiation_space=_build_negotiation_space(customer),
+                negotiation_space=negotiation_space,
                 suggested_reply=suggested_reply,
                 confidence=float(result.get("confidence", 0.8)),
                 source="manual_review" if manual_review_reason else "coordinator",
@@ -270,7 +301,7 @@ async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any
         manual_review_reason,
     )
     legacy["customer_type"] = customer_type
-    legacy["negotiation_space"] = _build_negotiation_space(customer)
+    legacy["negotiation_space"] = negotiation_space
     legacy["customer"] = customer_payload
     if manual_review_reason:
         legacy["source"] = "manual_review"

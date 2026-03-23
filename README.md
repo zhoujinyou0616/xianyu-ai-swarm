@@ -17,6 +17,9 @@
 - AI 配置、通知设置、消息模板、议价策略
 - 营销、采购、发货入口收纳到“我的”
 - FastAPI 接口和本地 SQLite 演示数据
+- 商家自托管登录入口和自定义服务器地址
+- 闲鱼账号绑定信息保存与 Cookie 校验
+- 国内模型预设：`qwen-flash`、`Doubao-1.5-lite-32k`
 
 ## 目录说明
 
@@ -71,7 +74,28 @@ yarn dev
 
 - 设计规范: `docs/design/`
 - HTML 原型: `docs/preview/`
+- 自托管方案: `docs/self-hosted/SELF-HOSTED-DEPLOYMENT.md`
 - 历史过程文档: `docs/archive/`
+
+## 商家自托管
+
+当前仓库已经补了最小可用的商家自托管方案，适合把软件包直接交付给商家，由商家安装在自己的服务器：
+
+```bash
+cp deploy/selfhost/.env.example .env.selfhost
+# 修改管理员账号、密码、JWT 密钥
+bash scripts/selfhost/install.sh
+```
+
+启动后默认端口：
+
+- API: `13000`
+- 商家 Web: `13001`
+- 管理 Web: `13002`
+
+商家自托管技术方案见：
+
+- `docs/self-hosted/SELF-HOSTED-DEPLOYMENT.md`
 
 ## 仓库整理说明
 

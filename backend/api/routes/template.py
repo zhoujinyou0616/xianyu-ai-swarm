@@ -11,11 +11,12 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from backend.settings import TEMPLATE_PATH, ensure_data_dirs
+
 router = APIRouter(tags=["templates"])
 
-BASE_DIR = Path(__file__).resolve().parents[2]
-STORE_DIR = BASE_DIR / "data"
-STORE_PATH = STORE_DIR / "message_templates.json"
+STORE_DIR = TEMPLATE_PATH.parent
+STORE_PATH = TEMPLATE_PATH
 STORE_LOCK = Lock()
 
 DEFAULT_TEMPLATES: List[Dict[str, Any]] = [
@@ -63,6 +64,7 @@ class TemplateUpdate(BaseModel):
 
 
 def _ensure_store_dir() -> None:
+    ensure_data_dirs()
     STORE_DIR.mkdir(parents=True, exist_ok=True)
 
 

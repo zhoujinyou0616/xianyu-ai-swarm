@@ -7,7 +7,8 @@ from sqlalchemy import create_engine, Column, String, JSON, REAL, TIMESTAMP, Int
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from datetime import datetime
-import os
+
+from backend.settings import DB_PATH, ensure_data_dirs
 
 Base = declarative_base()
 
@@ -150,12 +151,11 @@ class MarketingCampaign(Base):
 
 # ==================== 数据库初始化 ====================
 
-# 数据库路径
-DB_PATH = './data/xianyu.db'
+ensure_data_dirs()
 
 # 创建引擎
 engine = create_engine(
-    f'sqlite:///{DB_PATH}',
+    f"sqlite:///{DB_PATH}",
     echo=False,
     connect_args={'check_same_thread': False}
 )
