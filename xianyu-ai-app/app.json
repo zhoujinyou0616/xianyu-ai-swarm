@@ -3,6 +3,7 @@
     "name": "闲鱼 AI 客服",
     "slug": "xianyu-ai-app",
     "version": "1.0.0",
+    "scheme": "xianyu-ai",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -17,14 +18,26 @@
       "bundleIdentifier": "com.xianyu.ai"
     },
     "android": {
+      "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png",
         "backgroundColor": "#FF6B35"
       },
+      "permissions": [
+        "INTERNET"
+      ],
+      "usesCleartextTraffic": true,
+      "softwareKeyboardLayoutMode": "pan",
+      "edgeToEdgeEnabled": true,
       "package": "com.xianyu.ai"
     },
     "web": {
       "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "appVariant": "merchant",
+      "defaultApiBaseUrl": "http://localhost:13000/api/v1"
     }
   }
 }

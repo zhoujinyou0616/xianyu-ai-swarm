@@ -38,6 +38,10 @@ export async function setStoredApiBaseUrl(value: string): Promise<void> {
   await AsyncStorage.setItem(API_BASE_URL_KEY, normalizeApiBaseUrl(value));
 }
 
+export async function clearStoredApiBaseUrl(): Promise<void> {
+  await AsyncStorage.removeItem(API_BASE_URL_KEY);
+}
+
 export async function getStoredAuthToken(): Promise<string | null> {
   return AsyncStorage.getItem(AUTH_TOKEN_KEY);
 }

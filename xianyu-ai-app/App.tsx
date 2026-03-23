@@ -9,6 +9,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 import SelfHostedLoginScreen from './src/screens/Auth/SelfHostedLoginScreen';
 import { SessionProvider } from './src/context/SessionContext';
 import {
+  clearStoredApiBaseUrl,
   clearStoredSession,
   DEFAULT_API_BASE_URL,
   getStoredApiBaseUrl,
@@ -69,6 +70,13 @@ export default function App() {
     setUsername(null);
   };
 
+  const handleResetConnection = async () => {
+    await Promise.all([clearStoredSession(), clearStoredApiBaseUrl()]);
+    setToken(null);
+    setUsername(null);
+    setApiBaseUrl(null);
+  };
+
   if (booting) {
     return (
       <View style={styles.loading}>
@@ -83,7 +91,15 @@ export default function App() {
         <PaperProvider theme={xianyuPaperTheme}>
           <SafeAreaProvider>
             <StatusBar style="dark" />
-            <SessionProvider value={{ apiBaseUrl, token, username, signOut: handleSignOut }}>
+            <SessionProvider
+              value={{
+                apiBaseUrl,
+                token,
+                username,
+                signOut: handleSignOut,
+                resetConnection: handleResetConnection,
+              }}
+            >
               {token ? (
                 <AppNavigator />
               ) : (

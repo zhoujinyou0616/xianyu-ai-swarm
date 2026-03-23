@@ -1,0 +1,21 @@
+{
+  "cli": {
+    "version": ">= 16.0.0"
+  },
+  "build": {
+    "preview-apk": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "http://localhost:13000/api/v1"
+      }
+    },
+    "merchant-release": {
+      "android": {
+        "buildType": "app-bundle"
+      }
+    }
+  }
+}

@@ -29,7 +29,7 @@ interface BindingState {
 }
 
 export default function AccountScreen() {
-  const { apiBaseUrl, username } = useSession();
+  const { apiBaseUrl, username, resetConnection } = useSession();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [binding, setBinding] = useState<BindingState | null>(null);
   const [xianyuId, setXianyuId] = useState('');
@@ -118,6 +118,21 @@ export default function AccountScreen() {
     }
   };
 
+  const handleResetConnection = () => {
+    Alert.alert('切换服务器', '这会退出当前商家账号，并回到服务器配置页。', [
+      { text: '取消', style: 'cancel' },
+      {
+        text: '继续',
+        style: 'destructive',
+        onPress: () => {
+          resetConnection().catch(() => {
+            Alert.alert('操作失败', '请稍后重试');
+          });
+        },
+      },
+    ]);
+  };
+
   const account = binding?.account;
   const bindingStatus = account?.status ?? 'unbound';
   const cookieSummary = account?.cookie_summary;
@@ -148,6 +163,9 @@ export default function AccountScreen() {
           <Text style={styles.helperText}>
             当前为商家自托管模式，配置、模板、消息和账号数据都保存在商家自己的服务器。
           </Text>
+          <Button mode="outlined" onPress={handleResetConnection} style={styles.switchButton}>
+            切换服务器
+          </Button>
         </Card.Content>
       </Card>
 
@@ -262,5 +280,6 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff', marginBottom: 12 },
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 8 },
   actionButton: { flex: 1, borderRadius: 12 },
+  switchButton: { marginTop: 10, borderRadius: 12, alignSelf: 'flex-start' },
   warnText: { color: xianyuColors.danger },
 });

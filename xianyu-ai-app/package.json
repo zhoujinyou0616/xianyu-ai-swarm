@@ -6,7 +6,9 @@
     "start": "expo start --port 13001",
     "android": "expo start --android --port 13001",
     "ios": "expo start --ios --port 13001",
-    "web": "expo start --web --port 13001"
+    "web": "expo start --web --port 13001",
+    "build:android:apk": "eas build -p android --profile preview-apk",
+    "build:android:aab": "eas build -p android --profile merchant-release"
   },
   "dependencies": {
     "@expo/metro-runtime": "~55.0.6",

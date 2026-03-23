@@ -6,12 +6,19 @@
 
 - 商家自行将系统安装到自己的 Linux 服务器
 - 业务数据、AI 配置、消息模板、商家账号全部保存在商家自己的服务器
-- 商家通过 Web 或移动端连接自己的服务实例
+- 商家主要通过 Android 手机端连接自己的服务实例
 - 平台方只交付软件包，不托管商家业务数据
 
 ## 2. 方案选择
 
 本期采用 `Docker Compose 单机自托管`，不采用 Kubernetes，也不要求商家自行配置 systemd + Nginx。
+
+当前推荐模式已经切成：
+
+- `手机端优先`
+- `Android APK 为主交付`
+- `商家服务器只部署 API + Redis`
+- `Web 端保留为可选能力，不作为主路径`
 
 ### 选型理由
 
@@ -24,11 +31,18 @@
 
 ### 服务组成
 
+#### 推荐最小版
+
 1. `api`
    - FastAPI
    - 提供业务 API、认证、配置、模板、消息接口
 2. `redis`
    - 作为 Agent 和消息处理的基础依赖
+
+#### 完整版（可选）
+
+1. `api`
+2. `redis`
 3. `merchant-web`
    - 商家前台 Web
    - 对外端口 `13001`
@@ -36,11 +50,15 @@
    - 管理端 Web
    - 对外端口 `13002`
 
+手机端主路径只需要最小版。
+
 ### 端口规划
 
 - `13000` API
 - `13001` 商家 Web / App Web
 - `13002` 管理 Web
+
+如果按手机端推荐模式部署，只需要开放 `13000`。
 
 ### 数据落盘
 
@@ -75,7 +93,7 @@
 - `XIANYU_BOOTSTRAP_ADMIN_USERNAME`
 - `XIANYU_BOOTSTRAP_ADMIN_PASSWORD`
 
-安装完成后，商家用该管理员账号登录移动端和 Web。
+安装完成后，商家用该管理员账号登录移动端。Web 不是必需项。
 
 ## 5. 移动端接入策略
 
@@ -87,6 +105,7 @@
 2. 再登录商家自有账号
 3. token 和 API 地址会持久化保存
 4. 后续请求自动携带 token
+5. 登录后可在账号页直接切换服务器
 
 ### 这能解决什么
 
@@ -187,6 +206,7 @@
 3. 端口说明
 4. 默认管理员初始化说明
 5. 备份与升级说明
+6. Android APK 安装包
 
 ### 你的交付流程
 
@@ -195,27 +215,57 @@
 3. 商家上传到自己的服务器并解压
 4. 复制 `deploy/selfhost/.env.example` 为 `.env.selfhost`
 5. 修改管理员账号、密码、密钥
-6. 执行 `scripts/selfhost/install.sh`
+6. 执行 `scripts/selfhost/install-mobile.sh`
+7. 把 Android APK 发给商家
+8. 商家首次打开 App，填写 `http://服务器IP:13000`
+
+## 8.1 Android APK 预设
+
+当前 Expo 工程已经补了 Android 打包预设：
+
+- [eas.json](/Users/eugene/ownerspace/xianyu-ai-swarm/xianyu-ai-app/eas.json)
+- [app.json](/Users/eugene/ownerspace/xianyu-ai-swarm/xianyu-ai-app/app.json)
+
+关键考虑包括：
+
+- `usesCleartextTraffic=true`
+  方便商家先用 IP + HTTP 接入自有服务器
+- `versionCode`
+  便于 APK 升级
+- `preview-apk`
+  适合先内部发给商家安装测试
+- `merchant-release`
+  适合后续正式渠道打包
+
+推荐命令：
+
+```bash
+cd xianyu-ai-app
+yarn build:android:apk
+```
 
 ## 9. 当前已实现内容
 
 - 自托管 Docker Compose 编排
+- 手机端最小部署编排（API + Redis）
 - API / 商家 Web / 管理 Web 容器化
 - 数据路径环境变量化
 - JWT 密钥环境变量化
 - 商家账号数据库持久化
 - 移动端服务器地址配置与商家登录入口
+- 移动端切换服务器能力
 - 国内模型真实调用链路
 - 闲鱼账号绑定 API 与 Cookie 加密存储
 - 自托管安装脚本
 - 自托管打包脚本
+- Android APK 打包预设
 
 ## 10. 下一步建议
 
 按优先级建议继续做：
 
 1. 闲鱼真实消息同步与发送
-2. Web 管理端的登录页与权限控制
+2. Android 原生能力增强
 3. HTTPS + 域名 + 自动备份
 4. SQLite 到 PostgreSQL 的升级路径
 5. 多商家多账号隔离模型

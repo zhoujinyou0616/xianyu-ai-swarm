@@ -5,6 +5,7 @@ export interface SessionContextValue {
   token: string | null;
   username: string | null;
   signOut: () => Promise<void>;
+  resetConnection: () => Promise<void>;
 }
 
 const SessionContext = createContext<SessionContextValue>({
@@ -12,6 +13,7 @@ const SessionContext = createContext<SessionContextValue>({
   token: null,
   username: null,
   signOut: async () => {},
+  resetConnection: async () => {},
 });
 
 export function SessionProvider({
@@ -24,4 +26,3 @@ export function SessionProvider({
 export function useSession() {
   return useContext(SessionContext);
 }
-

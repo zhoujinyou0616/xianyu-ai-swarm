@@ -20,6 +20,7 @@
 - 商家自托管登录入口和自定义服务器地址
 - 闲鱼账号绑定信息保存与 Cookie 校验
 - 国内模型预设：`qwen-flash`、`Doubao-1.5-lite-32k`
+- 安卓 APK 打包预设与手机端优先架构
 
 ## 目录说明
 
@@ -79,7 +80,21 @@ yarn dev
 
 ## 商家自托管
 
-当前仓库已经补了最小可用的商家自托管方案，适合把软件包直接交付给商家，由商家安装在自己的服务器：
+当前仓库已经补了最小可用的商家自托管方案。当前推荐的交付模式是：
+
+- 商家服务器只部署 `API + Redis`
+- 商家日常只使用 Android 手机端
+- 手机端首次打开后填写 `http://服务器IP:13000`
+
+手机端最小部署：
+
+```bash
+cp deploy/selfhost/.env.example .env.selfhost
+# 修改管理员账号、密码、JWT 密钥
+bash scripts/selfhost/install-mobile.sh
+```
+
+如果你仍然需要 Web 辅助页，也保留了完整部署：
 
 ```bash
 cp deploy/selfhost/.env.example .env.selfhost
@@ -87,7 +102,11 @@ cp deploy/selfhost/.env.example .env.selfhost
 bash scripts/selfhost/install.sh
 ```
 
-启动后默认端口：
+手机端模式只需要：
+
+- API: `13000`
+
+完整模式默认端口：
 
 - API: `13000`
 - 商家 Web: `13001`
