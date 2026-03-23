@@ -1,0 +1,14 @@
+# Minimal runtime dependencies for the demo deployment
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+sqlalchemy==2.0.23
+aiosqlite==0.19.0
+redis==5.0.1
+aiohttp==3.9.1
+pydantic==2.5.2
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+python-dotenv==1.0.0
+loguru==0.7.2
+openai==1.6.1
