@@ -1,0 +1,1649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>闲鱼 AI 客服 App - UI 设计预览</title>
+  <style>
+    /* ===== 重置样式 ===== */
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background-color: #F5F5F5;
+      color: #262626;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    
+    /* ===== 设计系统变量 ===== */
+    :root {
+      --primary-orange: #FF6A00;
+      --deep-orange: #E55A00;
+      --light-orange: #FF8A33;
+      --bg-orange: #FFF0E6;
+      
+      --primary-blue: #1890FF;
+      --success-green: #52C41A;
+      --warning-yellow: #FAAD14;
+      --error-red: #FF4D4F;
+      
+      --text-primary: #262626;
+      --text-secondary: #595959;
+      --text-tertiary: #8C8C8C;
+      --text-white: #FFFFFF;
+      
+      --bg-primary: #F5F5F5;
+      --bg-secondary: #FFFFFF;
+      --bg-tertiary: #FAFAFA;
+      
+      --border-primary: #E8E8E8;
+      --border-light: #F0F0F0;
+      
+      --spacing-xs: 4px;
+      --spacing-sm: 8px;
+      --spacing-md: 12px;
+      --spacing-lg: 16px;
+      --spacing-xl: 20px;
+      --spacing-2xl: 24px;
+      --spacing-3xl: 32px;
+      
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --radius-xl: 16px;
+      --radius-full: 9999px;
+      
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px rgba(0, 0, 0, 0.1);
+      --shadow-lg: 0 10px 15px rgba(0, 0, 0, 0.1);
+    }
+    
+    /* ===== 页面容器 ===== */
+    .app-container {
+      max-width: 414px;
+      margin: 0 auto;
+      background-color: var(--bg-primary);
+      min-height: 100vh;
+      position: relative;
+      overflow-x: hidden;
+    }
+    
+    /* ===== 启动页 ===== */
+    .splash-screen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--bg-secondary);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      animation: fadeOut 0.5s ease 2s forwards;
+    }
+    
+    .splash-logo {
+      width: 128px;
+      height: 128px;
+      background-color: var(--primary-orange);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+      color: var(--text-white);
+      margin-bottom: var(--spacing-xl);
+      animation: scaleIn 0.5s ease;
+    }
+    
+    .splash-title {
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--primary-orange);
+      margin-bottom: var(--spacing-md);
+    }
+    
+    .splash-subtitle {
+      font-size: 14px;
+      color: var(--text-tertiary);
+    }
+    
+    @keyframes scaleIn {
+      from {
+        transform: scale(0.5);
+        opacity: 0;
+      }
+      to {
+        transform: scale(1);
+        opacity: 1;
+      }
+    }
+    
+    @keyframes fadeOut {
+      from {
+        opacity: 1;
+      }
+      to {
+        opacity: 0;
+        visibility: hidden;
+      }
+    }
+    
+    /* ===== Header ===== */
+    .header {
+      height: 56px;
+      background-color: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 var(--spacing-lg);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+    }
+    
+    .header-back {
+      width: 24px;
+      height: 24px;
+      cursor: pointer;
+      color: var(--text-primary);
+    }
+    
+    .header-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+    
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-lg);
+    }
+    
+    .header-icon {
+      width: 24px;
+      height: 24px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      position: relative;
+    }
+    
+    .header-icon:hover {
+      color: var(--primary-orange);
+    }
+    
+    .badge-dot {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 18px;
+      height: 18px;
+      background-color: var(--error-red);
+      color: var(--text-white);
+      border-radius: 50%;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-secondary);
+    }
+    
+    /* ===== 登录页 ===== */
+    .login-page {
+      padding: var(--spacing-3xl) var(--spacing-xl);
+      background-color: var(--bg-secondary);
+      min-height: 100vh;
+    }
+    
+    .login-logo {
+      width: 80px;
+      height: 80px;
+      background-color: var(--primary-orange);
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      color: var(--text-white);
+      margin: 0 auto var(--spacing-xl);
+    }
+    
+    .login-title {
+      font-size: 24px;
+      font-weight: 700;
+      text-align: center;
+      color: var(--text-primary);
+      margin-bottom: var(--spacing-3xl);
+    }
+    
+    .form-group {
+      margin-bottom: var(--spacing-lg);
+    }
+    
+    .input {
+      width: 100%;
+      height: 48px;
+      border: 1px solid var(--border-primary);
+      border-radius: var(--radius-md);
+      padding: 0 var(--spacing-lg);
+      font-size: 14px;
+      color: var(--text-primary);
+      transition: all 0.2s ease;
+    }
+    
+    .input:focus {
+      border-color: var(--primary-orange);
+      box-shadow: 0 0 0 2px rgba(255, 106, 0, 0.1);
+      outline: none;
+    }
+    
+    .btn {
+      width: 100%;
+      height: 48px;
+      border-radius: var(--radius-md);
+      font-size: 16px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border: none;
+    }
+    
+    .btn-primary {
+      background-color: var(--primary-orange);
+      color: var(--text-white);
+    }
+    
+    .btn-primary:hover {
+      background-color: var(--deep-orange);
+      transform: translateY(-1px);
+    }
+    
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    
+    .btn-secondary {
+      background-color: var(--bg-secondary);
+      color: var(--primary-orange);
+      border: 1px solid var(--primary-orange);
+    }
+    
+    .btn-text {
+      background: transparent;
+      color: var(--primary-blue);
+      font-size: 14px;
+    }
+    
+    .divider {
+      display: flex;
+      align-items: center;
+      margin: var(--spacing-xl) 0;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+    
+    .divider::before,
+    .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background-color: var(--border-primary);
+    }
+    
+    .divider span {
+      padding: 0 var(--spacing-md);
+    }
+    
+    .social-login {
+      display: flex;
+      justify-content: center;
+      gap: var(--spacing-xl);
+      margin-bottom: var(--spacing-xl);
+    }
+    
+    .social-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .social-btn:hover {
+      background-color: var(--border-primary);
+      transform: scale(1.05);
+    }
+    
+    .link-text {
+      text-align: center;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    
+    .link-text a {
+      color: var(--primary-orange);
+      text-decoration: none;
+      font-weight: 500;
+    }
+    
+    /* ===== 底部导航 ===== */
+    .tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 414px;
+      height: 56px;
+      background-color: var(--bg-secondary);
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 100;
+    }
+    
+    .tab-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: var(--spacing-sm);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      flex: 1;
+    }
+    
+    .tab-icon {
+      width: 24px;
+      height: 24px;
+      color: var(--text-tertiary);
+      transition: color 0.2s ease;
+    }
+    
+    .tab-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      transition: color 0.2s ease;
+    }
+    
+    .tab-item.active .tab-icon {
+      color: var(--primary-orange);
+    }
+    
+    .tab-item.active .tab-label {
+      color: var(--primary-orange);
+      font-weight: 500;
+    }
+    
+    /* ===== 搜索栏 ===== */
+    .search-bar {
+      background-color: var(--bg-secondary);
+      padding: var(--spacing-md) var(--spacing-lg);
+      border-bottom: 1px solid var(--border-light);
+    }
+    
+    .search-input-wrapper {
+      background-color: var(--bg-primary);
+      border-radius: var(--radius-full);
+      padding: var(--spacing-sm) var(--spacing-lg);
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+    }
+    
+    .search-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      font-size: 14px;
+      color: var(--text-primary);
+      outline: none;
+    }
+    
+    /* ===== 会话列表 ===== */
+    .conversation-list {
+      padding-bottom: 72px;
+    }
+    
+    .conversation-card {
+      background-color: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-light);
+      padding: var(--spacing-md) var(--spacing-lg);
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    
+    .conversation-card:hover {
+      background-color: var(--bg-tertiary);
+    }
+    
+    .conversation-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: var(--bg-primary);
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+    }
+    
+    .unread-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 18px;
+      height: 18px;
+      background-color: var(--error-red);
+      color: var(--text-white);
+      border-radius: 50%;
+      font-size: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--bg-secondary);
+    }
+    
+    .conversation-content {
+      flex: 1;
+      min-width: 0;
+    }
+    
+    .conversation-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    
+    .conversation-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    
+    .conversation-time {
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    
+    .conversation-meta {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+      margin-bottom: 4px;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    
+    .conversation-message {
+      font-size: 14px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    /* ===== 徽章 ===== */
+    .badge {
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      font-size: 10px;
+      font-weight: 500;
+      display: inline-block;
+    }
+    
+    .badge-vip {
+      background-color: var(--bg-orange);
+      color: var(--primary-orange);
+    }
+    
+    .badge-old {
+      background-color: #E6F7FF;
+      color: var(--primary-blue);
+    }
+    
+    .badge-new {
+      background-color: var(--bg-primary);
+      color: var(--text-tertiary);
+    }
+    
+    .badge-success {
+      background-color: #F6FFED;
+      color: var(--success-green);
+    }
+    
+    .badge-error {
+      background-color: #FFF1F0;
+      color: var(--error-red);
+    }
+    
+    /* ===== 消息详情页 ===== */
+    .message-detail {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 56px);
+      background-color: var(--bg-primary);
+    }
+    
+    .message-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: var(--spacing-lg);
+    }
+    
+    .time-divider {
+      text-align: center;
+      margin: var(--spacing-xl) 0;
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    
+    .message-bubble {
+      max-width: 70%;
+      margin-bottom: var(--spacing-lg);
+      clear: both;
+    }
+    
+    .message-bubble.received {
+      float: left;
+    }
+    
+    .message-bubble.sent {
+      float: right;
+    }
+    
+    .bubble-content {
+      padding: var(--spacing-md);
+      border-radius: var(--radius-lg);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    
+    .message-bubble.received .bubble-content {
+      background-color: var(--bg-secondary);
+      border: 1px solid var(--border-light);
+      border-bottom-left-radius: var(--radius-sm);
+    }
+    
+    .message-bubble.sent .bubble-content {
+      background-color: var(--bg-orange);
+      border-bottom-right-radius: var(--radius-sm);
+    }
+    
+    .message-time {
+      font-size: 10px;
+      color: var(--text-tertiary);
+      margin-top: var(--spacing-xs);
+      text-align: right;
+    }
+    
+    .ai-suggestion {
+      background-color: #F0F8FF;
+      border: 1px solid var(--primary-blue);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      margin: var(--spacing-lg) 0;
+      clear: both;
+    }
+    
+    .ai-suggestion-header {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+      margin-bottom: var(--spacing-md);
+    }
+    
+    .ai-icon {
+      font-size: 16px;
+    }
+    
+    .ai-suggestion-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary-blue);
+    }
+    
+    .ai-suggestion-item {
+      display: flex;
+      gap: var(--spacing-sm);
+      margin-bottom: var(--spacing-sm);
+      font-size: 14px;
+    }
+    
+    .ai-suggestion-label {
+      color: var(--text-tertiary);
+      min-width: 70px;
+    }
+    
+    .ai-suggestion-value {
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+    
+    .ai-suggestion-reply {
+      background-color: var(--bg-secondary);
+      border-radius: var(--radius-md);
+      padding: var(--spacing-md);
+      margin-top: var(--spacing-md);
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text-primary);
+      border: 1px solid var(--border-light);
+    }
+    
+    .ai-suggestion-actions {
+      display: flex;
+      gap: var(--spacing-md);
+      margin-top: var(--spacing-lg);
+    }
+    
+    .ai-suggestion-actions .btn {
+      flex: 1;
+    }
+    
+    /* ===== 输入栏 ===== */
+    .input-bar {
+      background-color: var(--bg-secondary);
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      padding: var(--spacing-md) var(--spacing-lg);
+    }
+    
+    .input-bar-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background-color: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s ease;
+    }
+    
+    .input-bar-btn:hover {
+      background-color: var(--border-primary);
+    }
+    
+    .input-bar-input {
+      flex: 1;
+      height: 36px;
+      background-color: var(--bg-primary);
+      border-radius: var(--radius-full);
+      padding: 0 var(--spacing-lg);
+      border: none;
+      font-size: 14px;
+      outline: none;
+    }
+    
+    .input-bar-send {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background-color: var(--primary-orange);
+      color: var(--text-white);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      border: none;
+      font-size: 14px;
+      transition: all 0.2s ease;
+    }
+    
+    .input-bar-send:hover {
+      background-color: var(--deep-orange);
+      transform: scale(1.05);
+    }
+    
+    /* ===== 商品列表 ===== */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: var(--spacing-md);
+      padding: var(--spacing-lg);
+      padding-bottom: 72px;
+    }
+    
+    .product-card {
+      background-color: var(--bg-secondary);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .product-card:hover {
+      box-shadow: var(--shadow-md);
+      transform: translateY(-2px);
+    }
+    
+    .product-image {
+      width: 100%;
+      aspect-ratio: 1;
+      background-color: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+    
+    .product-info {
+      padding: var(--spacing-md);
+    }
+    
+    .product-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: var(--spacing-xs);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    
+    .product-price {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary-orange);
+      margin-bottom: var(--spacing-xs);
+    }
+    
+    .product-stock {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-bottom: var(--spacing-sm);
+    }
+    
+    /* ===== 客户列表 ===== */
+    .customer-list {
+      padding: var(--spacing-lg);
+      padding-bottom: 72px;
+    }
+    
+    .customer-card {
+      background-color: var(--bg-secondary);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      box-shadow: var(--shadow-sm);
+      margin-bottom: var(--spacing-md);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    
+    .customer-card:hover {
+      box-shadow: var(--shadow-md);
+    }
+    
+    .customer-header {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      margin-bottom: var(--spacing-md);
+    }
+    
+    .customer-avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background-color: var(--bg-primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+    
+    .customer-info {
+      flex: 1;
+    }
+    
+    .customer-name {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: var(--spacing-xs);
+    }
+    
+    .customer-level {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    
+    .customer-stars {
+      color: var(--primary-orange);
+    }
+    
+    .customer-stats {
+      display: flex;
+      gap: var(--spacing-2xl);
+      margin-bottom: var(--spacing-md);
+    }
+    
+    .customer-stat {
+      text-align: center;
+    }
+    
+    .customer-stat-value {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+    
+    .customer-stat-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    
+    .customer-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-sm);
+    }
+    
+    .customer-tag {
+      background-color: var(--bg-primary);
+      color: var(--text-secondary);
+      padding: 4px 12px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+    }
+    
+    /* ===== 我的页面 ===== */
+    .my-page {
+      padding-bottom: 72px;
+    }
+    
+    .user-card {
+      background-color: var(--bg-secondary);
+      padding: var(--spacing-2xl) var(--spacing-lg);
+      text-align: center;
+      margin-bottom: var(--spacing-lg);
+    }
+    
+    .user-avatar {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background-color: var(--primary-orange);
+      margin: 0 auto var(--spacing-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      color: var(--text-white);
+    }
+    
+    .user-name {
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: var(--spacing-xs);
+    }
+    
+    .user-email {
+      font-size: 12px;
+      color: var(--text-tertiary);
+    }
+    
+    .stats-card {
+      background-color: var(--bg-secondary);
+      margin: var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+    }
+    
+    .stats-title {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin-bottom: var(--spacing-md);
+    }
+    
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--spacing-md);
+    }
+    
+    .stat-item {
+      text-align: center;
+    }
+    
+    .stat-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--primary-orange);
+    }
+    
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-top: var(--spacing-xs);
+    }
+    
+    .menu-group {
+      background-color: var(--bg-secondary);
+      margin: var(--spacing-lg);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    
+    .menu-group-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+      padding: var(--spacing-md) var(--spacing-lg);
+      background-color: var(--bg-primary);
+    }
+    
+    .menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--spacing-lg);
+      border-bottom: 1px solid var(--border-light);
+      cursor: pointer;
+      transition: background-color 0.2s ease;
+    }
+    
+    .menu-item:last-child {
+      border-bottom: none;
+    }
+    
+    .menu-item:hover {
+      background-color: var(--bg-tertiary);
+    }
+    
+    .menu-left {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+    
+    .menu-icon {
+      font-size: 18px;
+    }
+    
+    .menu-arrow {
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+    
+    .logout-btn {
+      margin: var(--spacing-xl) var(--spacing-lg);
+    }
+    
+    /* ===== 页面切换 ===== */
+    .page {
+      display: none;
+    }
+    
+    .page.active {
+      display: block;
+    }
+    
+    /* ===== 工具类 ===== */
+    .clearfix::after {
+      content: '';
+      display: table;
+      clear: both;
+    }
+    
+    .mt-lg {
+      margin-top: var(--spacing-lg);
+    }
+    
+    .mb-lg {
+      margin-bottom: var(--spacing-lg);
+    }
+    
+    .text-center {
+      text-align: center;
+    }
+    
+    .text-muted {
+      color: var(--text-tertiary);
+    }
+  </style>
+</head>
+<body>
+  <!-- 应用容器 -->
+  <div class="app-container">
+    
+    <!-- 启动页 -->
+    <div class="splash-screen" id="splashScreen">
+      <div class="splash-logo">🦞</div>
+      <div class="splash-title">闲鱼 AI 客服</div>
+      <div class="splash-subtitle">智能客服，省心省力</div>
+    </div>
+    
+    <!-- 登录页 -->
+    <div class="page active" id="loginPage">
+      <div class="login-page">
+        <div class="login-logo">🦞</div>
+        <h1 class="login-title">闲鱼 AI 客服</h1>
+        
+        <div class="form-group">
+          <input type="text" class="input" placeholder="📧  手机号/邮箱">
+        </div>
+        
+        <div class="form-group">
+          <input type="password" class="input" placeholder="🔒  密码">
+        </div>
+        
+        <button class="btn btn-primary" onclick="navigateTo('messagePage')">登 录</button>
+        
+        <div class="divider"><span>或</span></div>
+        
+        <div class="social-login">
+          <div class="social-btn">💬</div>
+          <div class="social-btn">🐟</div>
+        </div>
+        
+        <div class="link-text">
+          还没有账号？<a href="#">立即注册</a>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 消息中心页 -->
+    <div class="page" id="messagePage">
+      <div class="header">
+        <div class="header-title">消息中心</div>
+        <div class="header-actions">
+          <div class="header-icon" style="font-size: 18px;">🔍</div>
+          <div class="header-icon" style="font-size: 18px;">
+            🔔
+            <span class="badge-dot">3</span>
+          </div>
+        </div>
+      </div>
+      
+      <div class="search-bar">
+        <div class="search-input-wrapper">
+          <span style="font-size: 14px; color: #8C8C8C;">🔍</span>
+          <input type="text" class="search-input" placeholder="搜索消息...">
+        </div>
+      </div>
+      
+      <div class="conversation-list">
+        <!-- 会话1 -->
+        <div class="conversation-card" onclick="navigateTo('detailPage')">
+          <div class="conversation-avatar">
+            👤
+            <span class="unread-badge">3</span>
+          </div>
+          <div class="conversation-content">
+            <div class="conversation-header">
+              <span class="conversation-name">张三</span>
+              <span class="conversation-time">10:30</span>
+            </div>
+            <div class="conversation-meta">
+              <span class="badge badge-vip">⭐⭐⭐ VIP</span>
+              <span>💬 3 条新消息</span>
+            </div>
+            <div class="conversation-message">这个能便宜吗？</div>
+          </div>
+        </div>
+        
+        <!-- 会话2 -->
+        <div class="conversation-card">
+          <div class="conversation-avatar">👤</div>
+          <div class="conversation-content">
+            <div class="conversation-header">
+              <span class="conversation-name">李四</span>
+              <span class="conversation-time">09:45</span>
+            </div>
+            <div class="conversation-meta">
+              <span class="badge badge-old">⭐⭐ 老客户</span>
+            </div>
+            <div class="conversation-message">还在吗？</div>
+          </div>
+        </div>
+        
+        <!-- 会话3 -->
+        <div class="conversation-card">
+          <div class="conversation-avatar">👤</div>
+          <div class="conversation-content">
+            <div class="conversation-header">
+              <span class="conversation-name">王五</span>
+              <span class="conversation-time">昨天 18:20</span>
+            </div>
+            <div class="conversation-meta">
+              <span class="badge badge-new">⭐ 新客户</span>
+            </div>
+            <div class="conversation-message">多少钱？</div>
+          </div>
+        </div>
+        
+        <!-- 会话4 -->
+        <div class="conversation-card">
+          <div class="conversation-avatar">👤</div>
+          <div class="conversation-content">
+            <div class="conversation-header">
+              <span class="conversation-name">赵六</span>
+              <span class="conversation-time">昨天 15:30</span>
+            </div>
+            <div class="conversation-meta">
+              <span class="badge badge-old">⭐⭐ 老客户</span>
+            </div>
+            <div class="conversation-message">好的，已付款</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 底部导航 -->
+      <div class="tab-bar">
+        <div class="tab-item active" onclick="navigateTo('messagePage')">
+          <div class="tab-icon" style="font-size: 20px;">💬</div>
+          <div class="tab-label">消息</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('productPage')">
+          <div class="tab-icon" style="font-size: 20px;">📦</div>
+          <div class="tab-label">商品</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('customerPage')">
+          <div class="tab-icon" style="font-size: 20px;">👥</div>
+          <div class="tab-label">客户</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('myPage')">
+          <div class="tab-icon" style="font-size: 20px;">👤</div>
+          <div class="tab-label">我的</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 消息详情页 -->
+    <div class="page" id="detailPage">
+      <div class="header">
+        <div class="header-left">
+          <div class="header-back" onclick="navigateTo('messagePage')">←</div>
+          <div class="header-title">张三</div>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge-vip">⭐⭐⭐ VIP</span>
+          <div class="header-icon" style="font-size: 18px;">⋮</div>
+        </div>
+      </div>
+      
+      <div class="message-detail">
+        <div class="message-list">
+          <div class="time-divider">今天 10:25</div>
+          
+          <!-- 对方消息 -->
+          <div class="message-bubble received clearfix">
+            <div class="bubble-content">
+              这个多少钱？
+            </div>
+            <div class="message-time">10:25</div>
+          </div>
+          
+          <!-- 我的消息 -->
+          <div class="message-bubble sent clearfix">
+            <div class="bubble-content">
+              您好！这款商品售价 ¥5999
+            </div>
+            <div class="message-time">10:25</div>
+          </div>
+          
+          <!-- 对方消息 -->
+          <div class="message-bubble received clearfix">
+            <div class="bubble-content">
+              能便宜吗？
+            </div>
+            <div class="message-time">10:30</div>
+          </div>
+          
+          <!-- AI 建议面板 -->
+          <div class="ai-suggestion">
+            <div class="ai-suggestion-header">
+              <span class="ai-icon">🤖</span>
+              <span class="ai-suggestion-title">AI 建议</span>
+            </div>
+            
+            <div class="ai-suggestion-item">
+              <span class="ai-suggestion-label">客户类型：</span>
+              <span class="ai-suggestion-value">VIP ⭐⭐⭐</span>
+            </div>
+            <div class="ai-suggestion-item">
+              <span class="ai-suggestion-label">议价空间：</span>
+              <span class="ai-suggestion-value">最高 15% (¥899)</span>
+            </div>
+            <div class="ai-suggestion-item">
+              <span class="ai-suggestion-label">历史消费：</span>
+              <span class="ai-suggestion-value">¥12,580</span>
+            </div>
+            <div class="ai-suggestion-item">
+              <span class="ai-suggestion-label">客户标签：</span>
+              <span class="ai-suggestion-value">价格敏感 | 质量优先</span>
+            </div>
+            
+            <div class="ai-suggestion-reply">
+              推荐回复：<br><br>
+              "张先生您好！作为我们的VIP客户，我可以给您优惠 ¥899，最终价格 ¥5100，您看可以吗？"
+            </div>
+            
+            <div class="ai-suggestion-actions">
+              <button class="btn btn-primary">采纳建议</button>
+              <button class="btn btn-secondary">自定义回复</button>
+            </div>
+          </div>
+        </div>
+        
+        <div class="input-bar">
+          <button class="input-bar-btn">📎</button>
+          <button class="input-bar-btn">💬</button>
+          <input type="text" class="input-bar-input" placeholder="输入消息...">
+          <button class="input-bar-send">➤</button>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 商品管理页 -->
+    <div class="page" id="productPage">
+      <div class="header">
+        <div class="header-title">商品管理</div>
+        <div class="header-actions">
+          <div class="header-icon" style="font-size: 18px;">+</div>
+        </div>
+      </div>
+      
+      <div class="search-bar">
+        <div class="search-input-wrapper">
+          <span style="font-size: 14px; color: #8C8C8C;">🔍</span>
+          <input type="text" class="search-input" placeholder="搜索商品...">
+        </div>
+      </div>
+      
+      <div class="product-grid">
+        <!-- 商品卡片1 -->
+        <div class="product-card">
+          <div class="product-image">📱</div>
+          <div class="product-info">
+            <div class="product-name">iPhone 15</div>
+            <div class="product-price">¥5999</div>
+            <div class="product-stock">库存: 5</div>
+            <span class="badge badge-success">🟢 在售</span>
+          </div>
+        </div>
+        
+        <!-- 商品卡片2 -->
+        <div class="product-card">
+          <div class="product-image">🎧</div>
+          <div class="product-info">
+            <div class="product-name">AirPods</div>
+            <div class="product-price">¥1299</div>
+            <div class="product-stock">库存: 10</div>
+            <span class="badge badge-success">🟢 在售</span>
+          </div>
+        </div>
+        
+        <!-- 商品卡片3 -->
+        <div class="product-card">
+          <div class="product-image">💻</div>
+          <div class="product-info">
+            <div class="product-name">MacBook</div>
+            <div class="product-price">¥9999</div>
+            <div class="product-stock">库存: 2</div>
+            <span class="badge badge-error">🔴 已售</span>
+          </div>
+        </div>
+        
+        <!-- 商品卡片4 -->
+        <div class="product-card">
+          <div class="product-image">📱</div>
+          <div class="product-info">
+            <div class="product-name">iPad</div>
+            <div class="product-price">¥3999</div>
+            <div class="product-stock">库存: 8</div>
+            <span class="badge badge-success">🟢 在售</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 底部导航 -->
+      <div class="tab-bar">
+        <div class="tab-item" onclick="navigateTo('messagePage')">
+          <div class="tab-icon" style="font-size: 20px;">💬</div>
+          <div class="tab-label">消息</div>
+        </div>
+        <div class="tab-item active" onclick="navigateTo('productPage')">
+          <div class="tab-icon" style="font-size: 20px;">📦</div>
+          <div class="tab-label">商品</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('customerPage')">
+          <div class="tab-icon" style="font-size: 20px;">👥</div>
+          <div class="tab-label">客户</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('myPage')">
+          <div class="tab-icon" style="font-size: 20px;">👤</div>
+          <div class="tab-label">我的</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 客户管理页 -->
+    <div class="page" id="customerPage">
+      <div class="header">
+        <div class="header-title">客户管理</div>
+      </div>
+      
+      <div class="search-bar">
+        <div class="search-input-wrapper">
+          <span style="font-size: 14px; color: #8C8C8C;">🔍</span>
+          <input type="text" class="search-input" placeholder="搜索客户...">
+        </div>
+      </div>
+      
+      <div class="customer-list">
+        <!-- 客户卡片1 -->
+        <div class="customer-card">
+          <div class="customer-header">
+            <div class="customer-avatar">👤</div>
+            <div class="customer-info">
+              <div class="customer-name">张三</div>
+              <div class="customer-level">
+                <span class="customer-stars">⭐⭐⭐</span>
+                <span class="badge badge-vip">VIP</span>
+                <span>💬 52 条消息</span>
+              </div>
+            </div>
+          </div>
+          <div class="customer-stats">
+            <div class="customer-stat">
+              <div class="customer-stat-value">¥12.5k</div>
+              <div class="customer-stat-label">消费金额</div>
+            </div>
+            <div class="customer-stat">
+              <div class="customer-stat-value">5</div>
+              <div class="customer-stat-label">订单数</div>
+            </div>
+          </div>
+          <div class="customer-tags">
+            <span class="customer-tag">💰 价格敏感</span>
+            <span class="customer-tag">📦 质量优先</span>
+          </div>
+        </div>
+        
+        <!-- 客户卡片2 -->
+        <div class="customer-card">
+          <div class="customer-header">
+            <div class="customer-avatar">👤</div>
+            <div class="customer-info">
+              <div class="customer-name">李四</div>
+              <div class="customer-level">
+                <span class="customer-stars">⭐⭐</span>
+                <span class="badge badge-old">老客户</span>
+                <span>💬 28 条消息</span>
+              </div>
+            </div>
+          </div>
+          <div class="customer-stats">
+            <div class="customer-stat">
+              <div class="customer-stat-value">¥3.2k</div>
+              <div class="customer-stat-label">消费金额</div>
+            </div>
+            <div class="customer-stat">
+              <div class="customer-stat-value">3</div>
+              <div class="customer-stat-label">订单数</div>
+            </div>
+          </div>
+          <div class="customer-tags">
+            <span class="customer-tag">🏷️ 老客户</span>
+            <span class="customer-tag">🔄 复购率高</span>
+          </div>
+        </div>
+        
+        <!-- 客户卡片3 -->
+        <div class="customer-card">
+          <div class="customer-header">
+            <div class="customer-avatar">👤</div>
+            <div class="customer-info">
+              <div class="customer-name">王五</div>
+              <div class="customer-level">
+                <span class="customer-stars">⭐</span>
+                <span class="badge badge-new">新客户</span>
+                <span>💬 3 条消息</span>
+              </div>
+            </div>
+          </div>
+          <div class="customer-stats">
+            <div class="customer-stat">
+              <div class="customer-stat-value">¥0</div>
+              <div class="customer-stat-label">消费金额</div>
+            </div>
+            <div class="customer-stat">
+              <div class="customer-stat-value">0</div>
+              <div class="customer-stat-label">订单数</div>
+            </div>
+          </div>
+          <div class="customer-tags">
+            <span class="customer-tag">⚡ 急单客户</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 底部导航 -->
+      <div class="tab-bar">
+        <div class="tab-item" onclick="navigateTo('messagePage')">
+          <div class="tab-icon" style="font-size: 20px;">💬</div>
+          <div class="tab-label">消息</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('productPage')">
+          <div class="tab-icon" style="font-size: 20px;">📦</div>
+          <div class="tab-label">商品</div>
+        </div>
+        <div class="tab-item active" onclick="navigateTo('customerPage')">
+          <div class="tab-icon" style="font-size: 20px;">👥</div>
+          <div class="tab-label">客户</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('myPage')">
+          <div class="tab-icon" style="font-size: 20px;">👤</div>
+          <div class="tab-label">我的</div>
+        </div>
+      </div>
+    </div>
+    
+    <!-- 我的页面 -->
+    <div class="page" id="myPage">
+      <div class="header">
+        <div class="header-title">我的</div>
+      </div>
+      
+      <div class="my-page">
+        <div class="user-card">
+          <div class="user-avatar">👤</div>
+          <div class="user-name">闲鱼卖家</div>
+          <div class="user-email">📧 seller@example.com</div>
+        </div>
+        
+        <div class="stats-card">
+          <div class="stats-title">今日数据</div>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <div class="stat-value">52</div>
+              <div class="stat-label">💬 消息</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value">5</div>
+              <div class="stat-label">🛒 订单</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-value">¥12.5k</div>
+              <div class="stat-label">💰 收入</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="menu-group">
+          <div class="menu-group-title">⚙️ 常用设置</div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">🤖</span>
+              <span>AI 配置</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">🔔</span>
+              <span>通知设置</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">💬</span>
+              <span>消息模板</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">💰</span>
+              <span>议价策略</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+        </div>
+        
+        <div class="menu-group">
+          <div class="menu-group-title">🔧 其他</div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">👤</span>
+              <span>账号管理</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">📖</span>
+              <span>使用帮助</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+          <div class="menu-item">
+            <div class="menu-left">
+              <span class="menu-icon">ℹ️</span>
+              <span>关于我们</span>
+            </div>
+            <span class="menu-arrow">›</span>
+          </div>
+        </div>
+        
+        <div class="logout-btn">
+          <button class="btn btn-secondary" onclick="navigateTo('loginPage')">退出登录</button>
+        </div>
+      </div>
+      
+      <!-- 底部导航 -->
+      <div class="tab-bar">
+        <div class="tab-item" onclick="navigateTo('messagePage')">
+          <div class="tab-icon" style="font-size: 20px;">💬</div>
+          <div class="tab-label">消息</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('productPage')">
+          <div class="tab-icon" style="font-size: 20px;">📦</div>
+          <div class="tab-label">商品</div>
+        </div>
+        <div class="tab-item" onclick="navigateTo('customerPage')">
+          <div class="tab-icon" style="font-size: 20px;">👥</div>
+          <div class="tab-label">客户</div>
+        </div>
+        <div class="tab-item active" onclick="navigateTo('myPage')">
+          <div class="tab-icon" style="font-size: 20px;">👤</div>
+          <div class="tab-label">我的</div>
+        </div>
+      </div>
+    </div>
+    
+  </div>
+  
+  <script>
+    // 页面导航
+    function navigateTo(pageId) {
+      // 隐藏所有页面
+      document.querySelectorAll('.page').forEach(page => {
+        page.classList.remove('active');
+      });
+      
+      // 显示目标页面
+      document.getElementById(pageId).classList.add('active');
+      
+      // 更新底部导航状态
+      updateTabBar(pageId);
+      
+      // 滚动到顶部
+      window.scrollTo(0, 0);
+    }
+    
+    // 更新底部导航状态
+    function updateTabBar(pageId) {
+      const tabMapping = {
+        'messagePage': 0,
+        'productPage': 1,
+        'customerPage': 2,
+        'myPage': 3
+      };
+      
+      // 只有在有底部导航的页面才更新
+      if (tabMapping[pageId] !== undefined) {
+        const tabs = document.querySelectorAll('.tab-bar .tab-item');
+        tabs.forEach((tab, index) => {
+          tab.classList.toggle('active', index === tabMapping[pageId]);
+        });
+      }
+    }
+    
+    // 页面加载完成后隐藏启动页
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        const splash = document.getElementById('splashScreen');
+        if (splash) {
+          splash.style.display = 'none';
+        }
+      }, 2500);
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+"""
+数据库核心模块
+SQLite + SQLAlchemy 实现
+"""
+
+from sqlalchemy import create_engine, Column, String, JSON, REAL, TIMESTAMP, Integer
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
+from datetime import datetime
+import os
+
+Base = declarative_base()
+
+# ==================== 数据模型定义 ====================
+
+class Customer(Base):
+    """客户表"""
+    __tablename__ = 'customers'
+
+    id = Column(String, primary_key=True)
+    xianyu_id = Column(String, unique=True, nullable=False, index=True)
+    name = Column(String)
+    region = Column(String)
+    age_range = Column(String)
+    spending_power = Column(String)
+    purchase_history = Column(JSON, default=list)
+    behavior = Column(JSON, default=dict)
+    preferences = Column(JSON, default=dict)
+    clv_score = Column(REAL, default=0.0)
+    risk_level = Column(String, default='LOW')
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class Product(Base):
+    """商品表"""
+    __tablename__ = 'products'
+
+    id = Column(String, primary_key=True)
+    xianyu_id = Column(String, unique=True, nullable=False, index=True)
+    title = Column(String, nullable=False)
+    description = Column(String)
+    category = Column(String, index=True)
+    price = Column(REAL)
+    cost = Column(REAL)
+    stock = Column(Integer, default=1)
+    status = Column(String, default='active', index=True)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class ProductKnowledge(Base):
+    """商品知识表"""
+    __tablename__ = 'product_knowledge'
+
+    id = Column(String, primary_key=True)
+    product_id = Column(String, nullable=False, index=True)
+    knowledge_type = Column(String, nullable=False)  # spec/guide/faq/selling_point
+    content = Column(String, nullable=False)
+    embedding_id = Column(String)  # Chroma 向量ID
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+
+
+class Transaction(Base):
+    """交易表"""
+    __tablename__ = 'transactions'
+
+    id = Column(String, primary_key=True)
+    customer_id = Column(String, nullable=False, index=True)
+    product_id = Column(String, nullable=False, index=True)
+    transaction_type = Column(String, nullable=False)  # inquiry/negotiate/purchase/refund
+    amount = Column(REAL)
+    status = Column(String, default='pending')
+    ai_decision = Column(JSON)
+    outcome = Column(JSON)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow, index=True)
+
+
+class Message(Base):
+    """消息表"""
+    __tablename__ = 'messages'
+
+    id = Column(String, primary_key=True)
+    chat_id = Column(String, nullable=False, index=True)
+    customer_id = Column(String, index=True)
+    direction = Column(String, nullable=False)  # inbound/outbound
+    content = Column(String, nullable=False)
+    intent = Column(String)
+    sentiment = Column(String)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow, index=True)
+
+
+class DecisionLog(Base):
+    """决策日志表"""
+    __tablename__ = 'decision_logs'
+
+    id = Column(String, primary_key=True)
+    agent_name = Column(String, nullable=False, index=True)
+    context = Column(JSON)
+    decision = Column(JSON)
+    reasoning = Column(String)
+    outcome = Column(String)
+    confidence = Column(REAL)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow, index=True)
+
+
+class Account(Base):
+    """账号表"""
+    __tablename__ = 'accounts'
+
+    id = Column(String, primary_key=True)
+    xianyu_id = Column(String, unique=True, nullable=False, index=True)
+    nickname = Column(String)
+    cookie = Column(String, nullable=False)
+    health_score = Column(REAL, default=1.0)
+    status = Column(String, default='active', index=True)  # active/degraded/banned
+    last_active = Column(TIMESTAMP)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class User(Base):
+    """用户表"""
+    __tablename__ = 'users'
+
+    id = Column(String, primary_key=True)
+    username = Column(String, unique=True, nullable=False, index=True)
+    password_hash = Column(String, nullable=False)
+    role = Column(String, default='operator')  # super_admin/admin/operator/service
+    permissions = Column(JSON, default=dict)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    last_login = Column(TIMESTAMP)
+
+
+class MarketingCampaign(Base):
+    """营销活动表"""
+    __tablename__ = 'marketing_campaigns'
+
+    id = Column(String, primary_key=True)
+    type = Column(String, nullable=False)  # moments/promotion/discount
+    title = Column(String, nullable=False)
+    content = Column(String)
+    target_audience = Column(JSON)
+    schedule_time = Column(TIMESTAMP)
+    status = Column(String, default='draft', index=True)  # draft/scheduled/running/completed
+    effectiveness = Column(REAL)
+    reach_count = Column(Integer, default=0)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+
+
+# ==================== 数据库初始化 ====================
+
+# 数据库路径
+DB_PATH = './data/xianyu.db'
+
+# 创建引擎
+engine = create_engine(
+    f'sqlite:///{DB_PATH}',
+    echo=False,
+    connect_args={'check_same_thread': False}
+)
+
+# 创建所有表
+Base.metadata.create_all(engine)
+
+# 创建会话工厂
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+
+def get_db():
+    """获取数据库会话"""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+# ==================== 数据库优化配置 ====================
+
+# 启用 WAL 模式（Write-Ahead Logging）
+from sqlalchemy import text
+with engine.connect() as conn:
+    conn.execute(text("PRAGMA journal_mode = WAL"))
+    conn.execute(text("PRAGMA synchronous = NORMAL"))
+    conn.execute(text("PRAGMA cache_size = -64000"))  # 64MB cache
+    conn.execute(text("PRAGMA temp_store = MEMORY"))
+    conn.commit()
+
+
+print("✅ 数据库初始化完成")

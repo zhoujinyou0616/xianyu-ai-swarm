@@ -1,0 +1,46 @@
+# OS files
+.DS_Store
+
+# Python
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.py[cod]
+*.bak
+*.orig
+venv/
+.venv/
+
+# Logs and runtime artifacts
+logs/
+*.log
+*.pid
+
+# Local databases and cache
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/chroma/
+data/redis/
+backend/data/
+
+# Local env files and secrets
+.env
+.env.*
+!.env.example
+xianyu-ai-app/.env
+xianyu-ai-app/.env.*
+!xianyu-ai-app/.env.example
+
+# Frontend dependencies and build outputs
+xianyu-ai-app/node_modules/
+xianyu-ai-app/.expo/
+xianyu-ai-app/dist/
+xianyu-ai-app/web-build/
+xianyu-web/node_modules/
+xianyu-web/dist/
+xianyu-web/.vite/
+
+# Local archives and legacy backups
+_local_archive/

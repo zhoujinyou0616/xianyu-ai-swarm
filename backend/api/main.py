@@ -1,0 +1,98 @@
+"""
+闲鱼 AI 客服系统 - FastAPI 主入口
+提供 RESTful API 和 WebSocket 实时推送
+"""
+
+from fastapi import FastAPI, WebSocket
+from fastapi.middleware.cors import CORSMiddleware
+from loguru import logger
+import sys
+import uuid
+
+# 添加项目根目录到路径
+sys.path.insert(0, '/Users/eugene/ownerspace/xianyu-ai-swarm')
+
+# 导入路由
+from backend.api.routes import (
+    auth,
+    config,
+    customer,
+    marketing,
+    message,
+    procurement,
+    product,
+    shipping,
+    stats,
+    template,
+)
+
+# 导入 WebSocket
+from backend.websocket.handler import websocket_handler
+
+# 创建 FastAPI 应用
+app = FastAPI(
+    title="闲鱼 AI 客服系统 API",
+    description="为移动端 App 提供数据接口和实时推送",
+    version="1.0.0",
+    docs_url="/docs",
+    redoc_url="/redoc"
+)
+
+# 配置 CORS
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# 注册路由
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["认证"])
+app.include_router(message.router, prefix="/api/v1/messages", tags=["消息"])
+app.include_router(product.router, prefix="/api/v1/products", tags=["商品"])
+app.include_router(customer.router, prefix="/api/v1/customers", tags=["客户"])
+app.include_router(stats.router, prefix="/api/v1/stats", tags=["统计"])
+app.include_router(config.router, prefix="/api/v1/config", tags=["配置"])
+app.include_router(template.router, prefix="/api/v1/templates", tags=["模板"])
+
+# 新增路由
+app.include_router(shipping.router, prefix="/api/v1/shipping", tags=["发货"])
+app.include_router(marketing.router, prefix="/api/v1/marketing", tags=["营销"])
+app.include_router(procurement.router, prefix="/api/v1/procurement", tags=["采购"])
+
+# WebSocket 路由
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    client_id = f"client_{uuid.uuid4().hex[:8]}"
+    await websocket_handler(websocket, client_id)
+
+@app.websocket("/ws/{user_id}")
+async def websocket_endpoint_with_user(websocket: WebSocket, user_id: str):
+    client_id = f"client_{uuid.uuid4().hex[:8]}"
+    await websocket_handler(websocket, client_id, user_id)
+
+@app.on_event("startup")
+async def startup_event():
+    logger.info("🚀 闲鱼 AI 客服系统 API 启动中...")
+
+@app.on_event("shutdown")
+async def shutdown_event():
+    logger.info("👋 闲鱼 AI 客服系统 API 关闭中...")
+
+@app.get("/")
+async def root():
+    return {
+        "message": "闲鱼 AI 客服系统 API",
+        "version": "1.0.0",
+        "docs": "/docs",
+        "websocket": "/ws"
+    }
+
+@app.get("/health")
+async def health_check():
+    return {"status": "healthy"}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=13000, log_level="info")

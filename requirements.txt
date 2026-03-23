@@ -1,0 +1,44 @@
+# 闲鱼 AI 商业系统核心依赖
+# 基于 OpenClaw Multi-Agent Swarm 架构
+
+# Web 框架
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+python-multipart==0.0.6
+
+# 数据库
+sqlalchemy==2.0.23
+aiosqlite==0.19.0
+
+# 向量数据库
+chromadb==0.4.22
+
+# 消息队列
+redis==5.0.1
+
+# 浏览器自动化
+playwright==1.40.0
+
+# AI API
+openai==1.6.1
+
+# 异步支持
+asyncio==3.4.3
+aiohttp==3.9.1
+
+# 数据处理
+pydantic==2.5.2
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# 工具
+python-dotenv==1.0.0
+loguru==0.7.2
+
+# 测试
+pytest==7.4.3
+pytest-asyncio==0.21.1
+pytest-cov==4.1.0
+
+# OpenClaw (如果可用)
+# openclaw==0.1.0
