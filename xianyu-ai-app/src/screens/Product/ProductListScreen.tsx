@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { View, FlatList, TouchableOpacity, Text, StyleSheet, Image, RefreshControl } from 'react-native';
-import { Card, Chip, FAB } from 'react-native-paper';
-import { useNavigation } from '@react-navigation/native';
+import { View, FlatList, TouchableOpacity, Text, StyleSheet, RefreshControl } from 'react-native';
+import { Card, Chip } from 'react-native-paper';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import client from '../../api/client';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 
@@ -19,10 +19,21 @@ export default function ProductListScreen() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(false);
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
 
   useEffect(() => {
     loadProducts();
   }, []);
+
+  useEffect(() => {
+    if (!isFocused) {
+      return;
+    }
+    const timer = setInterval(() => {
+      loadProducts();
+    }, 12000);
+    return () => clearInterval(timer);
+  }, [isFocused]);
 
   const loadProducts = async () => {
     setLoading(true);
@@ -76,11 +87,14 @@ export default function ProductListScreen() {
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={loadProducts} />}
         contentContainerStyle={styles.list}
-      />
-      <FAB
-        icon="plus"
-        style={styles.fab}
-        onPress={() => console.log('添加商品')}
+        ListHeaderComponent={
+          <View style={styles.hero}>
+            <Text style={styles.heroTitle}>真实商品信息</Text>
+            <Text style={styles.heroText}>
+              商品列表来自当前店铺同步到本地的数据。绑定浏览器执行器后，会随着真实会话和商品详情一起更新。
+            </Text>
+          </View>
+        }
       />
     </View>
   );
@@ -89,6 +103,17 @@ export default function ProductListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: xianyuColors.background },
   list: { padding: 16 },
+  hero: {
+    padding: 18,
+    marginBottom: 14,
+    borderRadius: 22,
+    backgroundColor: xianyuColors.primaryWash,
+    borderWidth: 1,
+    borderColor: '#F4D9A6',
+    ...xianyuShadow,
+  },
+  heroTitle: { fontSize: 22, fontWeight: '900', color: xianyuColors.text, marginBottom: 8 },
+  heroText: { color: xianyuColors.textMuted, lineHeight: 20 },
   card: {
     marginBottom: 12,
     borderRadius: 20,
@@ -113,5 +138,4 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', gap: 8 },
   chip: { height: 28 },
   arrow: { fontSize: 24, color: '#D2B88E' },
-  fab: { position: 'absolute', margin: 16, right: 0, bottom: 0, backgroundColor: xianyuColors.primaryDeep },
 });

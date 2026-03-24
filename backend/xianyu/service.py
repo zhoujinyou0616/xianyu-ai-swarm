@@ -15,7 +15,7 @@ from loguru import logger
 from sqlalchemy.orm import Session
 from yarl import URL
 
-from database import Customer, Message as DBMessage
+from database import Customer, Message as DBMessage, Product
 
 GOOFISH_ORIGIN = "https://www.goofish.com"
 GOOFISH_IM_REFERER = "https://www.goofish.com/im"
@@ -41,6 +41,7 @@ CONTENT_TYPE_LABELS = {
     11: "[转发]",
     101: "[自定义消息]",
 }
+ITEM_ID_KEYS = {"itemid", "item_id", "itemId"}
 
 
 class XianyuAPIError(RuntimeError):
@@ -85,12 +86,12 @@ class LoginProfile:
         }
 
 
-def get_request_context() -> Dict[str, str]:
+def get_request_context(user_agent: Optional[str] = None) -> Dict[str, str]:
     return {
         "origin": GOOFISH_ORIGIN,
         "referer": GOOFISH_IM_REFERER,
         "mtop_base": GOOFISH_MTOP_BASE,
-        "user_agent": DEFAULT_USER_AGENT,
+        "user_agent": user_agent or DEFAULT_USER_AGENT,
     }
 
 
@@ -231,6 +232,22 @@ def _extract_strings(payload: Any, bucket: List[str]) -> None:
             _extract_strings(item, bucket)
 
 
+def _collect_item_ids(payload: Any, bucket: set[str]) -> None:
+    if payload is None:
+        return
+    if isinstance(payload, dict):
+        for key, value in payload.items():
+            if key in ITEM_ID_KEYS:
+                text = str(value).strip()
+                if text and len(text) >= 8:
+                    bucket.add(text)
+            _collect_item_ids(value, bucket)
+        return
+    if isinstance(payload, list):
+        for item in payload:
+            _collect_item_ids(item, bucket)
+
+
 def _extract_message_text(raw_message: Dict[str, Any]) -> str:
     content = _pick_first(
         raw_message,
@@ -272,13 +289,19 @@ def _extract_session_title(session: Dict[str, Any]) -> str:
     title = _pick_first(
         session,
         [
+            ("session", "userInfo", "fishNick"),
+            ("session", "ownerInfo", "fishNick"),
             ("title",),
             ("session", "title"),
             ("userInfo", "nick"),
             ("userInfo", "displayName"),
             ("userInfo", "title"),
+            ("session", "userInfo", "nick"),
+            ("session", "userInfo", "displayName"),
             ("ownerInfo", "nick"),
             ("ownerInfo", "displayName"),
+            ("session", "ownerInfo", "nick"),
+            ("session", "ownerInfo", "displayName"),
             ("summary",),
         ],
         default="未知会话",
@@ -316,6 +339,10 @@ def _extract_peer_user_id(session: Dict[str, Any]) -> Optional[str]:
             ("userInfo", "uid"),
             ("ownerInfo", "userId"),
             ("ownerInfo", "uid"),
+            ("session", "userInfo", "userId"),
+            ("session", "userInfo", "uid"),
+            ("session", "ownerInfo", "userId"),
+            ("session", "ownerInfo", "uid"),
             ("session", "targetId"),
             ("targetId",),
             ("session", "peerUserId"),
@@ -325,11 +352,74 @@ def _extract_peer_user_id(session: Dict[str, Any]) -> Optional[str]:
     return _normalize_user_id(value)
 
 
+def _display_name_from_party(party: Dict[str, Any]) -> str:
+    for key in ("fishNick", "displayName", "nick", "title"):
+        value = str((party or {}).get(key) or "").strip()
+        if value:
+            return value
+    return ""
+
+
+def _session_participants(session: Dict[str, Any]) -> List[Dict[str, Any]]:
+    participants: List[Dict[str, Any]] = []
+    for candidate in (
+        _pick_first(session, [("session", "userInfo")], default={}) or {},
+        _pick_first(session, [("session", "ownerInfo")], default={}) or {},
+        _pick_first(session, [("userInfo",)], default={}) or {},
+        _pick_first(session, [("ownerInfo",)], default={}) or {},
+    ):
+        if isinstance(candidate, dict) and candidate:
+            participants.append(candidate)
+    return participants
+
+
+def _select_peer_party(session: Dict[str, Any], login_user_ids: set[str]) -> Optional[Dict[str, Any]]:
+    participants = _session_participants(session)
+    if not participants:
+        return None
+
+    for participant in participants:
+        user_id = _normalize_user_id(participant.get("userId") or participant.get("uid"))
+        if user_id and user_id not in login_user_ids and str(participant.get("type") or "") != "10":
+            return participant
+
+    seller_user_id = _normalize_user_id(
+        _pick_first(session, [("session", "itemInfo", "sellerInfo", "userId"), ("itemInfo", "sellerInfo", "userId")])
+    )
+    if seller_user_id:
+        for participant in participants:
+            user_id = _normalize_user_id(participant.get("userId") or participant.get("uid"))
+            if user_id == seller_user_id:
+                return participant
+
+    return participants[0]
+
+
+def _is_system_session(session: Dict[str, Any]) -> bool:
+    user_info = _pick_first(session, [("session", "userInfo"), ("userInfo",)], default={}) or {}
+    user_id = _normalize_user_id(
+        _pick_first(session, [("session", "userInfo", "userId"), ("userInfo", "userId")])
+    )
+    user_type = _pick_first(session, [("session", "userInfo", "type"), ("userInfo", "type")], default=0)
+    nick = str(
+        _pick_first(session, [("session", "userInfo", "nick"), ("userInfo", "nick")], default="")
+    ).strip()
+    return bool(
+        user_info
+        and (
+            user_id == "100"
+            or "系统消息" in nick
+            or str(user_type) == "10"
+        )
+    )
+
+
 class XianyuMTopClient:
-    def __init__(self, raw_cookie: str):
+    def __init__(self, raw_cookie: str, user_agent: Optional[str] = None):
         self.raw_cookie = raw_cookie
         self.session: Optional[aiohttp.ClientSession] = None
         self.cookie_map = extract_cookie_map(raw_cookie)
+        self.user_agent = user_agent or DEFAULT_USER_AGENT
 
     async def __aenter__(self) -> "XianyuMTopClient":
         jar = aiohttp.CookieJar(unsafe=True)
@@ -341,7 +431,7 @@ class XianyuMTopClient:
             headers={
                 "Origin": GOOFISH_ORIGIN,
                 "Referer": GOOFISH_IM_REFERER,
-                "User-Agent": DEFAULT_USER_AGENT,
+                "User-Agent": self.user_agent,
                 "Accept": "application/json, text/plain, */*",
                 "Content-Type": "application/x-www-form-urlencoded",
             },
@@ -471,7 +561,7 @@ class XianyuMTopClient:
             "mtop.taobao.idlemessage.pc.session.sync",
             v="3.0",
             data={
-                "sessionTypes": json.dumps(session_types or [3]),
+                "sessionTypes": json.dumps(session_types or [1, 2, 3]),
                 "fetchNum": fetch_num,
                 "sortIndex": None,
                 "sessionId": None,
@@ -500,6 +590,14 @@ class XianyuMTopClient:
             data={"req": json.dumps(req, separators=(",", ":"))},
         )
         return list(((payload.get("data") or {}).get("messages") or []))
+
+    async def get_item_detail(self, item_id: str) -> Dict[str, Any]:
+        payload = await self.call(
+            "mtop.taobao.idle.pc.detail",
+            v="1.0",
+            data={"itemId": str(item_id)},
+        )
+        return dict(payload.get("data") or {})
 
 
 async def inspect_binding_cookie(
@@ -631,21 +729,26 @@ def _upsert_customer(
     db: Session,
     session_payload: Dict[str, Any],
     session_id: str,
+    login_user_ids: set[str],
 ) -> Customer:
-    peer_id = _extract_peer_user_id(session_payload) or f"session:{session_id}"
+    peer_party = _select_peer_party(session_payload, login_user_ids)
+    peer_id = _normalize_user_id((peer_party or {}).get("userId") or (peer_party or {}).get("uid"))
+    peer_name = _display_name_from_party(peer_party or {})
+    peer_id = peer_id or _extract_peer_user_id(session_payload) or f"session:{session_id}"
+    peer_name = peer_name or _extract_session_title(session_payload)
     customer = db.query(Customer).filter(Customer.xianyu_id == peer_id).first()
     if not customer:
         customer = Customer(
             id=str(uuid4()),
             xianyu_id=peer_id,
-            name=_extract_session_title(session_payload),
+            name=peer_name,
             behavior={},
             preferences={},
             purchase_history=[],
         )
         db.add(customer)
     else:
-        customer.name = _extract_session_title(session_payload)
+        customer.name = peer_name
 
     customer.preferences = {
         **(customer.preferences or {}),
@@ -661,6 +764,7 @@ def _upsert_message(
     session_id: str,
     customer: Customer,
     login_user_ids: set[str],
+    keep_unread: bool = False,
 ) -> bool:
     message_id = _pick_first(
         raw_message,
@@ -712,7 +816,271 @@ def _upsert_message(
         record.direction = direction
         record.content = content
         record.created_at = create_time
+
+    if direction == "outbound":
+        record.sentiment = "read"
+    elif created:
+        record.sentiment = None if keep_unread else "read"
+    elif keep_unread:
+        # Preserve an already-read local state even if the upstream unread count
+        # still includes this message.
+        record.sentiment = record.sentiment if record.sentiment else None
+    else:
+        record.sentiment = "read"
     return created
+
+
+def _normalize_session_messages(
+    db: Session,
+    *,
+    session_id: str,
+    customer: Customer,
+    session_unread: int,
+) -> None:
+    db.flush()
+    for outbound in (
+        db.query(DBMessage)
+        .filter(
+            DBMessage.chat_id == session_id,
+            DBMessage.direction == "outbound",
+        )
+        .all()
+    ):
+        outbound.customer_id = customer.id
+        outbound.sentiment = "read"
+
+    unread_remaining = max(int(session_unread or 0), 0)
+    inbound_messages = (
+        db.query(DBMessage)
+        .filter(
+            DBMessage.chat_id == session_id,
+            DBMessage.direction == "inbound",
+        )
+        .order_by(DBMessage.created_at.desc(), DBMessage.id.desc())
+        .all()
+    )
+    for inbound in inbound_messages:
+        inbound.customer_id = customer.id
+        if inbound.sentiment == "processed":
+            continue
+        if unread_remaining > 0:
+            if inbound.sentiment == "read":
+                unread_remaining -= 1
+                continue
+            inbound.sentiment = None
+            unread_remaining -= 1
+            continue
+        inbound.sentiment = "read"
+
+
+def _cleanup_placeholder_customers(db: Session) -> None:
+    db.flush()
+    placeholders = (
+        db.query(Customer)
+        .filter(
+            Customer.xianyu_id.like("session:%"),
+            Customer.name == "未知会话",
+        )
+        .all()
+    )
+    for customer in placeholders:
+        has_messages = (
+            db.query(DBMessage.id)
+            .filter(DBMessage.customer_id == customer.id)
+            .first()
+        )
+        if not has_messages:
+            db.delete(customer)
+
+
+def _cleanup_system_customers(db: Session) -> None:
+    db.flush()
+    placeholders = (
+        db.query(Customer)
+        .filter(Customer.xianyu_id.like("session:%"))
+        .all()
+    )
+    for customer in placeholders:
+        preferences = customer.preferences or {}
+        raw_session = preferences.get("raw_session") or {}
+        if not raw_session or not _is_system_session(raw_session):
+            continue
+        db.query(DBMessage).filter(DBMessage.customer_id == customer.id).delete(
+            synchronize_session=False
+        )
+        db.delete(customer)
+
+
+def _upsert_product_from_item_detail(db: Session, item_id: str, item_detail: Dict[str, Any]) -> bool:
+    item_do = (item_detail or {}).get("itemDO") or {}
+    if not item_do:
+        return False
+
+    title = str(item_do.get("title") or item_do.get("name") or "").strip()
+    if not title:
+        return False
+
+    raw_price = (
+        item_do.get("soldPrice")
+        or item_do.get("price")
+        or item_do.get("reservePrice")
+        or 0
+    )
+    try:
+        price = float(raw_price)
+    except Exception:
+        price = 0.0
+
+    status_raw = str(item_do.get("itemStatus") or item_do.get("status") or "active").lower()
+    status = "active" if status_raw not in {"sold", "end", "inactive"} else "sold"
+    category = (
+        item_do.get("categoryName")
+        or item_do.get("catName")
+        or item_do.get("category")
+        or "未分类"
+    )
+    description = item_do.get("desc") or item_do.get("subtitle") or ""
+
+    product = db.query(Product).filter(Product.xianyu_id == str(item_id)).first()
+    created = False
+    if not product:
+        product = Product(
+            id=str(uuid4()),
+            xianyu_id=str(item_id),
+            title=title,
+        )
+        db.add(product)
+        created = True
+
+    product.title = title
+    product.description = description
+    product.category = str(category)
+    product.price = price
+    product.status = status
+    product.stock = int(product.stock or 1)
+    return created
+
+
+def ingest_sync_payload_to_local_db(
+    db: Session,
+    *,
+    login_profile_payload: Optional[Dict[str, Any]] = None,
+    web_profile_payload: Optional[Dict[str, Any]] = None,
+    sessions: Optional[List[Dict[str, Any]]] = None,
+    messages_by_session: Optional[Dict[str, List[Dict[str, Any]]]] = None,
+    item_details_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    login_profile = LoginProfile(
+        user_id=_normalize_user_id((login_profile_payload or {}).get("user_id")),
+        main_user_id=_normalize_user_id((login_profile_payload or {}).get("main_user_id")),
+    )
+    web_profile = LoginProfile(
+        display_name=(web_profile_payload or {}).get("display_name"),
+        display_nick=(web_profile_payload or {}).get("display_nick"),
+        avatar=(web_profile_payload or {}).get("avatar"),
+    )
+    profile = LoginProfile(
+        user_id=login_profile.user_id,
+        main_user_id=login_profile.main_user_id,
+        display_name=web_profile.display_name,
+        display_nick=web_profile.display_nick,
+        avatar=web_profile.avatar,
+    )
+    login_user_ids = {
+        value
+        for value in (_normalize_user_id(profile.user_id), _normalize_user_id(profile.main_user_id))
+        if value
+    }
+
+    preview_sessions: List[Dict[str, Any]] = []
+    imported_messages = 0
+    imported_products = 0
+    touched_customer_ids: set[str] = set()
+    normalized_messages = {
+        str(key): value or []
+        for key, value in (messages_by_session or {}).items()
+    }
+
+    for session_payload in sessions or []:
+        session_id = _extract_session_id(session_payload)
+        if not session_id or _is_system_session(session_payload):
+            continue
+        session_unread = int(
+            _pick_first(session_payload, [("unread",), ("session", "unread"), ("message", "summary", "unread")], default=0)
+            or 0
+        )
+        preview_sessions.append(
+            {
+                "session_id": session_id,
+                "title": _display_name_from_party(_select_peer_party(session_payload, login_user_ids) or {}) or _extract_session_title(session_payload),
+                "unread": session_unread,
+                "version": _extract_session_version(session_payload),
+            }
+        )
+        customer = _upsert_customer(db, session_payload, session_id, login_user_ids)
+        touched_customer_ids.add(customer.id)
+
+        session_messages = list(normalized_messages.get(str(session_id), []))
+        session_messages.sort(
+            key=lambda raw: _coerce_datetime(
+                _pick_first(raw, [("message", "createAt"), ("createAt",), ("sendTime",)])
+            ),
+            reverse=True,
+        )
+        unread_remaining = max(session_unread, 0)
+
+        for raw_message in session_messages:
+            sender_uid = _normalize_user_id(
+                _pick_first(
+                    raw_message,
+                    [
+                        ("message", "sender", "uid"),
+                        ("message", "sender"),
+                        ("sender", "uid"),
+                        ("sender",),
+                    ],
+                )
+            )
+            is_inbound = not sender_uid or sender_uid not in login_user_ids
+            keep_unread = bool(is_inbound and unread_remaining > 0)
+            if _upsert_message(
+                db,
+                raw_message,
+                session_id,
+                customer,
+                login_user_ids,
+                keep_unread=keep_unread,
+            ):
+                imported_messages += 1
+            if keep_unread:
+                unread_remaining -= 1
+
+        _normalize_session_messages(
+            db,
+            session_id=session_id,
+            customer=customer,
+            session_unread=session_unread,
+        )
+
+    for item_id, item_detail in (item_details_by_id or {}).items():
+        if _upsert_product_from_item_detail(db, item_id, item_detail):
+            imported_products += 1
+
+    _cleanup_placeholder_customers(db)
+    _cleanup_system_customers(db)
+
+    db.commit()
+
+    return {
+        "message": "已完成浏览器执行器消息同步",
+        "imported": True,
+        "profile": profile.as_dict(),
+        "sessions_total": len(preview_sessions),
+        "customers_total": len(touched_customer_ids),
+        "messages_total": imported_messages,
+        "products_total": imported_products,
+        "sessions": preview_sessions,
+    }
 
 
 async def sync_binding_to_local_db(
@@ -734,14 +1102,10 @@ async def sync_binding_to_local_db(
             display_nick=web_profile.display_nick,
             avatar=web_profile.avatar,
         )
-        login_user_ids = {
-            value
-            for value in (_normalize_user_id(profile.user_id), _normalize_user_id(profile.main_user_id))
-            if value
-        }
-
         preview_sessions: List[Dict[str, Any]] = []
         for session in sessions:
+            if _is_system_session(session):
+                continue
             preview_sessions.append(
                 {
                     "session_id": _extract_session_id(session),
@@ -762,37 +1126,37 @@ async def sync_binding_to_local_db(
                 "sessions": preview_sessions,
             }
 
-        imported_messages = 0
-        touched_customer_ids: set[str] = set()
-
+        messages_by_session: Dict[str, List[Dict[str, Any]]] = {}
+        item_ids: set[str] = set()
         for session_payload in sessions:
             session_id = _extract_session_id(session_payload)
-            if not session_id:
+            if not session_id or _is_system_session(session_payload):
                 continue
-            customer = _upsert_customer(db, session_payload, session_id)
-            touched_customer_ids.add(customer.id)
-
+            _collect_item_ids(session_payload, item_ids)
             try:
-                messages = await client.get_messages(
+                messages_by_session[str(session_id)] = await client.get_messages(
                     session_id=session_id,
                     version=_extract_session_version(session_payload),
                     fetchs=messages_per_session,
                 )
+                for raw_message in messages_by_session[str(session_id)]:
+                    _collect_item_ids(raw_message, item_ids)
             except Exception as exc:
                 logger.warning("failed to sync xianyu messages for session {}: {}", session_id, exc)
-                continue
-            for raw_message in messages:
-                if _upsert_message(db, raw_message, session_id, customer, login_user_ids):
-                    imported_messages += 1
+                messages_by_session[str(session_id)] = []
 
-        db.commit()
+        item_details_by_id: Dict[str, Dict[str, Any]] = {}
+        for item_id in list(item_ids)[:12]:
+            try:
+                item_details_by_id[item_id] = await client.get_item_detail(item_id)
+            except Exception as exc:
+                logger.warning("failed to sync xianyu product {}: {}", item_id, exc)
 
-        return {
-            "message": "已完成真实闲鱼会话同步",
-            "imported": True,
-            "profile": profile.as_dict(),
-            "sessions_total": len(preview_sessions),
-            "customers_total": len(touched_customer_ids),
-            "messages_total": imported_messages,
-            "sessions": preview_sessions,
-        }
+        return ingest_sync_payload_to_local_db(
+            db,
+            login_profile_payload=login_profile.as_dict(),
+            web_profile_payload=web_profile.as_dict(),
+            sessions=sessions,
+            messages_by_session=messages_by_session,
+            item_details_by_id=item_details_by_id,
+        )

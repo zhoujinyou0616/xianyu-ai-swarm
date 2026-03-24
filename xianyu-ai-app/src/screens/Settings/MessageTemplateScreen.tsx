@@ -7,6 +7,7 @@ interface MessageTemplate {
   id: string;
   name: string;
   category: string;
+  scene?: string;
   content: string;
   enabled?: boolean;
   tags?: string[];
@@ -17,18 +18,21 @@ const defaultTemplates: MessageTemplate[] = [
     id: 'welcome',
     name: '欢迎语',
     category: '常用',
+    scene: '通用',
     content: '您好！欢迎光临小店，有什么可以帮助您的吗？所有商品均为正品，支持验货，全国包邮！',
   },
   {
     id: 'bargain',
     name: '议价回复',
     category: '议价',
+    scene: '通用',
     content: '感谢您的关注！作为我们的老客户，我可以给您优惠 ¥{discount}，最终价格 ¥{final_price}，您看可以吗？',
   },
   {
     id: 'stock',
     name: '库存确认',
     category: '常用',
+    scene: '通用',
     content: '您好！您咨询的商品还有库存，现在下单可以立即发货。需要我为您详细介绍吗？',
   },
 ];
@@ -39,7 +43,9 @@ export default function MessageTemplateScreen() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState('');
   const [draftCategory, setDraftCategory] = useState('常用');
+  const [draftScene, setDraftScene] = useState('通用');
   const [draftContent, setDraftContent] = useState('');
+  const [activeScene, setActiveScene] = useState('全部场景');
 
   useEffect(() => {
     loadTemplates();
@@ -63,6 +69,7 @@ export default function MessageTemplateScreen() {
     setEditingId('new');
     setDraftName('');
     setDraftCategory('常用');
+    setDraftScene('通用');
     setDraftContent('');
   };
 
@@ -70,6 +77,7 @@ export default function MessageTemplateScreen() {
     setEditingId(template.id);
     setDraftName(template.name);
     setDraftCategory(template.category);
+    setDraftScene(template.scene || '通用');
     setDraftContent(template.content);
   };
 
@@ -77,6 +85,7 @@ export default function MessageTemplateScreen() {
     setEditingId(null);
     setDraftName('');
     setDraftCategory('常用');
+    setDraftScene('通用');
     setDraftContent('');
   };
 
@@ -89,6 +98,7 @@ export default function MessageTemplateScreen() {
     const payload = {
       name: draftName.trim(),
       category: draftCategory.trim() || '常用',
+      scene: draftScene.trim() || '通用',
       content: draftContent.trim(),
     };
 
@@ -118,6 +128,12 @@ export default function MessageTemplateScreen() {
     Alert.alert('模板内容', template.content);
   };
 
+  const sceneOptions = ['全部场景', ...Array.from(new Set(templates.map((item) => item.scene || '通用')))];
+  const visibleTemplates =
+    activeScene === '全部场景'
+      ? templates
+      : templates.filter((item) => (item.scene || '通用') === activeScene);
+
   return (
     <View style={styles.container}>
       <ScrollView
@@ -145,6 +161,14 @@ export default function MessageTemplateScreen() {
               />
               <TextInput
                 mode="outlined"
+                label="适用场景"
+                value={draftScene}
+                onChangeText={setDraftScene}
+                style={styles.input}
+                placeholder="例如：数码 3C / 本地面交 / 潮玩手办"
+              />
+              <TextInput
+                mode="outlined"
                 label="模板内容"
                 value={draftContent}
                 onChangeText={setDraftContent}
@@ -160,12 +184,34 @@ export default function MessageTemplateScreen() {
           </Card>
         )}
 
-        {templates.map((template) => (
+        <Card style={styles.filterCard}>
+          <Card.Content>
+            <Text style={styles.sceneTitle}>模板场景</Text>
+            <Text style={styles.sceneHint}>支持新增自己的行业或交易场景，不再只限 3 个预设。</Text>
+            <View style={styles.sceneRow}>
+              {sceneOptions.map((scene) => (
+                <Chip
+                  key={scene}
+                  selected={activeScene === scene}
+                  onPress={() => setActiveScene(scene)}
+                  style={styles.sceneChip}
+                >
+                  {scene}
+                </Chip>
+              ))}
+            </View>
+          </Card.Content>
+        </Card>
+
+        {visibleTemplates.map((template) => (
           <Card key={template.id} style={styles.card}>
             <Card.Content>
               <View style={styles.cardHeader}>
                 <Text style={styles.name}>{template.name}</Text>
-                <Chip compact>{template.category}</Chip>
+                <View style={styles.templateMeta}>
+                  <Chip compact>{template.scene || '通用'}</Chip>
+                  <Chip compact>{template.category}</Chip>
+                </View>
               </View>
               <Text style={styles.contentText}>{template.content}</Text>
               <View style={styles.actions}>
@@ -185,11 +231,17 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#f5f5f5' },
   content: { padding: 16, paddingBottom: 96 },
   editorCard: { marginBottom: 16, borderRadius: 12 },
+  filterCard: { marginBottom: 16, borderRadius: 12 },
   sectionTitle: { fontSize: 18, fontWeight: 'bold', marginBottom: 12 },
+  sceneTitle: { fontSize: 16, fontWeight: '700', marginBottom: 6 },
+  sceneHint: { fontSize: 13, color: '#666', marginBottom: 12, lineHeight: 20 },
+  sceneRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  sceneChip: { marginBottom: 8 },
   input: { marginBottom: 12, backgroundColor: '#fff' },
   editorActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12 },
   card: { marginBottom: 12, borderRadius: 12 },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 },
+  templateMeta: { flexDirection: 'row', gap: 8 },
   name: { fontSize: 17, fontWeight: 'bold' },
   contentText: { fontSize: 14, color: '#444', lineHeight: 22 },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 12, marginTop: 16 },

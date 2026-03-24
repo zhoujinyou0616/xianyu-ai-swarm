@@ -38,6 +38,7 @@ interface BrowserAgentDevice {
 const quickTaskPresets = [
   { key: 'open_goofish_im', label: '打开闲鱼消息页' },
   { key: 'check_login_state', label: '检查登录状态' },
+  { key: 'sync_recent_messages', label: '立即同步消息' },
   { key: 'capture_snapshot', label: '请求截图' },
 ] as const;
 
@@ -112,6 +113,9 @@ export default function BrowserAgentScreen() {
           <Text style={styles.heroTitle}>浏览器执行器</Text>
           <Text style={styles.heroText}>
             手机端负责下任务，商家电脑上的浏览器负责真实登录和执行。这样不需要在服务器重放 Cookie，更接近真实操作路径。
+          </Text>
+          <Text style={styles.heroHint}>
+            绑定成功后，执行器会自动同步最近会话；你也可以点“立即同步消息”立刻把最新消息拉到手机端。
           </Text>
           <TextInput
             mode="outlined"
@@ -250,6 +254,7 @@ const styles = StyleSheet.create({
   },
   heroTitle: { fontSize: 24, fontWeight: '900', color: xianyuColors.text },
   heroText: { marginTop: 8, color: xianyuColors.textMuted, lineHeight: 20 },
+  heroHint: { marginTop: 10, color: xianyuColors.primaryDeep, lineHeight: 20, fontWeight: '700' },
   input: { marginTop: 16, marginBottom: 12, backgroundColor: xianyuColors.surface },
   codeCard: {
     borderRadius: 24,

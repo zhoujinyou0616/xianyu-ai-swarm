@@ -102,6 +102,22 @@ def _resolve_peer_user_id(
     return None
 
 
+def _is_real_customer_record(customer: Optional[Customer]) -> bool:
+    if not customer:
+        return True
+    xianyu_id = str(customer.xianyu_id or "")
+    if customer.name == "未知会话" and xianyu_id.startswith("session:"):
+        return False
+    preferences = customer.preferences or {}
+    if preferences.get("xianyu_session_id") or preferences.get("raw_session"):
+        return True
+    if xianyu_id.startswith("session:"):
+        return True
+    if xianyu_id.startswith("xianyu_"):
+        return False
+    return True
+
+
 async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any]:
     service = get_workflow_service()
     workflow = await service.build_preview(db, msg)
@@ -143,6 +159,8 @@ async def get_conversations(
         customer = None
         if latest_msg.customer_id:
             customer = db.query(Customer).filter(Customer.id == latest_msg.customer_id).first()
+        if not _is_real_customer_record(customer):
+            continue
 
         unread = db.query(DBMessage).filter(
             DBMessage.chat_id == chat_id,
@@ -163,8 +181,9 @@ async def get_conversations(
         )
 
     if not conversations:
-        customers = db.query(Customer).offset((page - 1) * page_size).limit(page_size).all()
-        total = db.query(Customer).count()
+        customers = [customer for customer in db.query(Customer).all() if _is_real_customer_record(customer)]
+        total = len(customers)
+        customers = customers[(page - 1) * page_size:(page - 1) * page_size + page_size]
         for customer in customers:
             latest_msg = (
                 db.query(DBMessage)

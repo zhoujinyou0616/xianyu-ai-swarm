@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 from datetime import datetime, timedelta
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from database import BrowserAgentDevice, BrowserAgentTask, SessionLocal
+from backend.xianyu.service import ingest_sync_payload_to_local_db
 
 router = APIRouter(tags=["browser-agents"])
 
@@ -22,6 +23,7 @@ SUPPORTED_TASK_TYPES = {
     "check_login_state",
     "capture_snapshot",
     "navigate",
+    "sync_recent_messages",
 }
 
 
@@ -59,6 +61,18 @@ class TaskResultPayload(BaseModel):
     page_title: Optional[str] = None
     login_state: Optional[str] = None
     screenshot_path: Optional[str] = None
+
+
+class AgentSyncMessagesPayload(BaseModel):
+    login_profile: Dict[str, Any] = Field(default_factory=dict)
+    web_profile: Dict[str, Any] = Field(default_factory=dict)
+    sessions: List[Dict[str, Any]] = Field(default_factory=list)
+    messages_by_session: Dict[str, List[Dict[str, Any]]] = Field(default_factory=dict)
+    item_details_by_id: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    current_url: Optional[str] = None
+    page_title: Optional[str] = None
+    login_state: Optional[str] = None
+    request_context: Dict[str, Any] = Field(default_factory=dict)
 
 
 def get_db():
@@ -372,5 +386,49 @@ async def complete_agent_task(
     return {
         "message": "任务结果已回传",
         "task": _serialize_task(task),
+        "device": _serialize_device(device, db),
+    }
+
+
+@router.post("/agent/sync/messages")
+async def sync_agent_messages(
+    payload: AgentSyncMessagesPayload,
+    db: Session = Depends(get_db),
+    x_agent_token: Optional[str] = Header(default=None),
+):
+    device = _require_agent_device(db, x_agent_token)
+    now = _utcnow()
+    summary = ingest_sync_payload_to_local_db(
+        db,
+        login_profile_payload=payload.login_profile,
+        web_profile_payload=payload.web_profile,
+        sessions=payload.sessions,
+        messages_by_session=payload.messages_by_session,
+        item_details_by_id=payload.item_details_by_id,
+    )
+    device.last_seen_at = now
+    device.status = "online"
+    if payload.current_url is not None:
+        device.current_url = payload.current_url
+    if payload.page_title is not None:
+        device.page_title = payload.page_title
+    if payload.login_state is not None:
+        device.login_state = payload.login_state
+    device.last_error = None
+    capabilities = dict(device.capabilities or {})
+    capabilities["last_sync_summary"] = {
+        "sessions_total": summary["sessions_total"],
+        "messages_total": summary["messages_total"],
+        "products_total": summary.get("products_total", 0),
+        "synced_at": now.isoformat(),
+    }
+    if payload.request_context:
+        capabilities["last_request_context"] = payload.request_context
+    device.capabilities = capabilities
+    db.commit()
+    db.refresh(device)
+    return {
+        "message": "浏览器执行器消息同步成功",
+        "summary": summary,
         "device": _serialize_device(device, db),
     }

@@ -30,17 +30,21 @@ export default function MessageListScreen() {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!liveStatus?.live_active || !isFocused) {
+    if (!isFocused) {
       return;
     }
+    dispatch(fetchConversations() as any);
+    refreshLiveStatus().catch((error) => {
+      console.error('刷新实时状态失败', error);
+    });
     const timer = setInterval(() => {
       dispatch(fetchConversations() as any);
       refreshLiveStatus().catch((error) => {
         console.error('刷新实时状态失败', error);
       });
-    }, 6000);
+    }, 8000);
     return () => clearInterval(timer);
-  }, [dispatch, isFocused, liveStatus?.live_active]);
+  }, [dispatch, isFocused]);
 
   const summary = useMemo(() => {
     const unread = conversations.reduce((sum, item) => sum + item.unread_count, 0);

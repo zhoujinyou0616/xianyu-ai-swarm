@@ -21,6 +21,8 @@ DEFAULT_STATE: Dict[str, Dict[str, Any]] = {
     "ai": {
         "auto_reply": True,
         "business_preset": "digital_3c",
+        "business_scene_name": "数码 3C",
+        "business_scene_description": "适合手机、电脑、耳机等高客单价商品，重视验货与成交效率。",
         "model": "qwen-flash",
         "model_identifier": "",
         "model_base_url": "",
@@ -73,6 +75,8 @@ class AIConfigUpdate(BaseModel):
 
     auto_reply: Optional[bool] = None
     business_preset: Optional[str] = None
+    business_scene_name: Optional[str] = None
+    business_scene_description: Optional[str] = None
     model: Optional[str] = None
     model_identifier: Optional[str] = None
     model_base_url: Optional[str] = None
@@ -169,6 +173,10 @@ def _normalize_ai_state(raw: Dict[str, Any]) -> Dict[str, Any]:
     ai.update(raw or {})
     ai["auto_reply"] = bool(ai.get("auto_reply", True))
     ai["business_preset"] = str(ai.get("business_preset", "digital_3c"))
+    ai["business_scene_name"] = str(ai.get("business_scene_name", "数码 3C"))
+    ai["business_scene_description"] = str(
+        ai.get("business_scene_description", "适合手机、电脑、耳机等高客单价商品，重视验货与成交效率。")
+    )
     ai["model"] = str(ai.get("model", "qwen-flash"))
     ai["model_identifier"] = str(ai.get("model_identifier", ""))
     ai["model_base_url"] = str(ai.get("model_base_url", ""))
@@ -235,6 +243,8 @@ def _expand_legacy_ai_response(ai: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "auto_reply": ai["auto_reply"],
         "business_preset": ai["business_preset"],
+        "business_scene_name": ai["business_scene_name"],
+        "business_scene_description": ai["business_scene_description"],
         "model": ai["model"],
         "model_identifier": ai["model_identifier"],
         "model_base_url": ai["model_base_url"],
@@ -328,6 +338,8 @@ async def update_ai_config(config: AIConfigUpdate):
         for key in (
             "auto_reply",
             "business_preset",
+            "business_scene_name",
+            "business_scene_description",
             "model",
             "model_identifier",
             "model_base_url",

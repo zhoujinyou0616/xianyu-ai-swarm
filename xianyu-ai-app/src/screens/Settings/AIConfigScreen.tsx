@@ -12,6 +12,8 @@ import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 interface AIConfig {
   auto_reply: boolean;
   business_preset: string;
+  business_scene_name: string;
+  business_scene_description: string;
   model: string;
   model_identifier: string;
   model_base_url: string;
@@ -61,6 +63,8 @@ export default function AIConfigScreen() {
   const [config, setConfig] = useState<AIConfig>({
     auto_reply: true,
     business_preset: 'digital_3c',
+    business_scene_name: '数码 3C',
+    business_scene_description: '适合手机、电脑、耳机等高客单价商品，重视验货与成交效率。',
     model: 'qwen-flash',
     model_identifier: '',
     model_base_url: '',
@@ -140,6 +144,8 @@ export default function AIConfigScreen() {
     setConfig((current) => ({
       ...current,
       ...preset.ai,
+      business_scene_name: preset.name,
+      business_scene_description: preset.description,
       max_discount: Math.max(
         preset.negotiation.vip_discount,
         preset.negotiation.regular_discount,
@@ -149,7 +155,7 @@ export default function AIConfigScreen() {
     setPendingNegotiationPreset(preset.negotiation);
   };
 
-  const currentPreset = getBusinessPreset(config.business_preset);
+  const currentPreset = BUSINESS_PRESETS.find((preset) => preset.key === config.business_preset) ?? null;
 
   return (
     <ScrollView
@@ -177,7 +183,32 @@ export default function AIConfigScreen() {
               </Button>
             ))}
           </View>
-          <Text style={styles.presetDescription}>{currentPreset.description}</Text>
+          <TextInput
+            mode="outlined"
+            label="自定义场景名称"
+            value={config.business_scene_name}
+            onChangeText={(value) =>
+              setConfig((current) => ({
+                ...current,
+                business_preset: value.trim() ? `custom:${value.trim()}` : 'custom',
+                business_scene_name: value,
+              }))
+            }
+            style={styles.input}
+          />
+          <TextInput
+            mode="outlined"
+            label="场景说明"
+            value={config.business_scene_description}
+            onChangeText={(value) =>
+              setConfig((current) => ({ ...current, business_scene_description: value }))
+            }
+            multiline
+            style={styles.input}
+          />
+          <Text style={styles.presetDescription}>
+            {currentPreset?.description || '可以新增自己的行业场景，例如摄影器材、潮玩手办、本地面交等。'}
+          </Text>
         </Card.Content>
       </Card>
 

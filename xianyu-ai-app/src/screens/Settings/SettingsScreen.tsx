@@ -44,15 +44,6 @@ export default function SettingsScreen() {
       ],
     },
     {
-      title: '经营工具',
-      items: [
-        ['数据统计', '消息、订单、收入一览', 'chart-line', 'Stats'],
-        ['营销中心', '文案、促销、商品优化', 'bullhorn-outline', 'Marketing'],
-        ['采购管理', '库存、补货、采购建议', 'package-variant-closed', 'Procurement'],
-        ['发货管理', '快递选择、标签、物流跟踪', 'truck-delivery-outline', 'Shipping'],
-      ],
-    },
-    {
       title: '账号服务',
       items: [
         ['账号管理', '查看绑定状态和店铺信息', 'account-circle-outline', 'Account'],

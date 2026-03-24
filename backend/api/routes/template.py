@@ -24,6 +24,7 @@ DEFAULT_TEMPLATES: List[Dict[str, Any]] = [
         "id": "welcome",
         "name": "欢迎语",
         "category": "greeting",
+        "scene": "通用",
         "content": "您好！欢迎光临小店，有什么可以帮您的吗？所有商品均为正品，支持验货，全国包邮！",
         "enabled": True,
         "tags": ["greeting", "welcome"],
@@ -32,6 +33,7 @@ DEFAULT_TEMPLATES: List[Dict[str, Any]] = [
         "id": "negotiation",
         "name": "议价回复",
         "category": "negotiation",
+        "scene": "通用",
         "content": "感谢您的关注！如果您预算有限，我可以再给您优惠 {discount} 元，最终价格 {final_price} 元，您看可以吗？",
         "enabled": True,
         "tags": ["negotiation", "discount"],
@@ -40,6 +42,7 @@ DEFAULT_TEMPLATES: List[Dict[str, Any]] = [
         "id": "inventory_confirm",
         "name": "库存确认",
         "category": "availability",
+        "scene": "通用",
         "content": "您好！您咨询的商品还有库存，现在下单可以立即发货。需要我为您详细介绍吗？",
         "enabled": True,
         "tags": ["availability", "stock"],
@@ -51,6 +54,7 @@ class TemplateCreate(BaseModel):
     name: str
     content: str
     category: Optional[str] = "custom"
+    scene: Optional[str] = "通用"
     enabled: bool = True
     tags: List[str] = Field(default_factory=list)
 
@@ -59,6 +63,7 @@ class TemplateUpdate(BaseModel):
     name: Optional[str] = None
     content: Optional[str] = None
     category: Optional[str] = None
+    scene: Optional[str] = None
     enabled: Optional[bool] = None
     tags: Optional[List[str]] = None
 
@@ -77,6 +82,9 @@ def _load_templates() -> List[Dict[str, Any]]:
     try:
         payload = json.loads(STORE_PATH.read_text(encoding="utf-8"))
         if isinstance(payload, list):
+            for item in payload:
+                if "scene" not in item:
+                    item["scene"] = "通用"
             return payload
     except json.JSONDecodeError:
         pass
@@ -121,12 +129,15 @@ def _match_template_for_content(content: str, templates: List[Dict[str, Any]]) -
 @router.get("")
 async def list_templates(
     category: Optional[str] = Query(default=None),
+    scene: Optional[str] = Query(default=None),
     enabled: Optional[bool] = Query(default=None),
 ):
     templates = _load_templates()
 
     if category is not None:
         templates = [item for item in templates if item.get("category") == category]
+    if scene is not None:
+        templates = [item for item in templates if item.get("scene", "通用") == scene]
     if enabled is not None:
         templates = [item for item in templates if bool(item.get("enabled", True)) == enabled]
 
@@ -147,6 +158,7 @@ async def create_template(payload: TemplateCreate):
             "name": payload.name,
             "content": payload.content,
             "category": payload.category or "custom",
+            "scene": payload.scene or "通用",
             "enabled": payload.enabled,
             "tags": payload.tags,
             "created_at": now,

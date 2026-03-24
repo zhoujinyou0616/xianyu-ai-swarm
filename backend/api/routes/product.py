@@ -35,7 +35,7 @@ async def get_products(
     db: Session = Depends(get_db)
 ):
     """获取商品列表"""
-    query = db.query(Product)
+    query = db.query(Product).filter(~Product.xianyu_id.like("product_%"))
     
     if status:
         query = query.filter(Product.status == status)

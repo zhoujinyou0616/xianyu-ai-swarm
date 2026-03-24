@@ -48,7 +48,7 @@ export default function MessageDetailScreen() {
   }, [conversationId]);
 
   useEffect(() => {
-    if (!conversationId || !liveStatus?.live_active || !isFocused) {
+    if (!conversationId || !isFocused) {
       return;
     }
 
@@ -59,10 +59,10 @@ export default function MessageDetailScreen() {
       refreshLiveStatus().catch((error) => {
         console.error('刷新实时状态失败', error);
       });
-    }, 6000);
+    }, 8000);
 
     return () => clearInterval(timer);
-  }, [conversationId, isFocused, liveStatus?.live_active]);
+  }, [conversationId, isFocused]);
 
   const refreshLiveStatus = async () => {
     try {
