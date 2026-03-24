@@ -38,6 +38,9 @@ interface BindingValidationResult {
   cookie_keys?: string[];
   upstream_api?: string | null;
   upstream_ret?: string[];
+  upstream_status?: number | null;
+  upstream_content_type?: string | null;
+  upstream_excerpt?: string | null;
   request_context?: {
     origin?: string;
     referer?: string;
@@ -127,6 +130,8 @@ export default function AccountScreen() {
       typeof result.unread_total === 'number' ? `；最近未读：${result.unread_total}` : ''
     }${result.missing_keys?.length ? `；缺少字段：${result.missing_keys.join(', ')}` : ''}${
       result.upstream_api ? `；上游接口：${result.upstream_api}` : ''
+    }${typeof result.upstream_status === 'number' ? `；上游状态：${result.upstream_status}` : ''}${
+      result.upstream_content_type ? `；上游类型：${result.upstream_content_type}` : ''
     }${result.upstream_ret?.length ? `；上游返回：${result.upstream_ret.join(' | ')}` : ''}`;
 
   const loadData = async () => {
@@ -202,6 +207,10 @@ export default function AccountScreen() {
           result.missing_keys?.length ? `\n缺少字段：${result.missing_keys.join(', ')}` : ''
         }${
           result.upstream_api ? `\n上游接口：${result.upstream_api}` : ''
+        }${
+          typeof result.upstream_status === 'number' ? `\n上游状态：${result.upstream_status}` : ''
+        }${
+          result.upstream_content_type ? `\n上游类型：${result.upstream_content_type}` : ''
         }${
           result.upstream_ret?.length ? `\n上游返回：${result.upstream_ret.join('\n')}` : ''
         }`
@@ -512,6 +521,12 @@ export default function AccountScreen() {
               {lastValidation.upstream_api ? (
                 <Text style={styles.resultItem}>上游接口：{lastValidation.upstream_api}</Text>
               ) : null}
+              {typeof lastValidation.upstream_status === 'number' ? (
+                <Text style={styles.resultItem}>上游状态：{lastValidation.upstream_status}</Text>
+              ) : null}
+              {lastValidation.upstream_content_type ? (
+                <Text style={styles.resultItem}>上游类型：{lastValidation.upstream_content_type}</Text>
+              ) : null}
               {lastValidation.upstream_ret?.length ? (
                 <View style={styles.diagnosticBox}>
                   <Text style={styles.diagnosticTitle}>上游返回</Text>
@@ -520,6 +535,12 @@ export default function AccountScreen() {
                       • {item}
                     </Text>
                   ))}
+                </View>
+              ) : null}
+              {lastValidation.upstream_excerpt ? (
+                <View style={styles.diagnosticBox}>
+                  <Text style={styles.diagnosticTitle}>上游响应片段</Text>
+                  <Text style={styles.diagnosticText}>{lastValidation.upstream_excerpt}</Text>
                 </View>
               ) : null}
               {lastValidation.request_context ? (

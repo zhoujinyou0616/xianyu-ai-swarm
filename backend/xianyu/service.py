@@ -44,10 +44,22 @@ CONTENT_TYPE_LABELS = {
 
 
 class XianyuAPIError(RuntimeError):
-    def __init__(self, api: str, ret: Sequence[str] | None = None, payload: Any | None = None):
+    def __init__(
+        self,
+        api: str,
+        ret: Sequence[str] | None = None,
+        payload: Any | None = None,
+        *,
+        response_status: int | None = None,
+        response_content_type: str | None = None,
+        raw_excerpt: str | None = None,
+    ):
         self.api = api
         self.ret = list(ret or [])
         self.payload = payload
+        self.response_status = response_status
+        self.response_content_type = response_content_type
+        self.raw_excerpt = raw_excerpt
         super().__init__(self.ret[0] if self.ret else f"{api} 调用失败")
 
 
@@ -401,15 +413,31 @@ class XianyuMTopClient:
             }
             async with session.post(url, params=params) as response:
                 raw_text = await response.text()
+                response_status = response.status
+                response_content_type = response.headers.get("content-type")
             payload = json.loads(raw_text or "{}")
             ret = payload.get("ret") or []
             if any("FAIL_SYS_TOKEN_EMPTY" in item or "FAIL_SYS_TOKEN_EXOIRED" in item or "FAIL_SYS_ILLEGAL_ACCESS" in item for item in ret):
                 await self._bootstrap_h5_token(api, v, data_str)
                 continue
             if any("FAIL_SYS_SESSION_EXPIRED" in item for item in ret):
-                raise XianyuSessionExpired(api, ret, payload)
+                raise XianyuSessionExpired(
+                    api,
+                    ret,
+                    payload,
+                    response_status=response_status,
+                    response_content_type=response_content_type,
+                    raw_excerpt=raw_text[:300],
+                )
             if not any(str(item).startswith("SUCCESS") for item in ret):
-                raise XianyuAPIError(api, ret, payload)
+                raise XianyuAPIError(
+                    api,
+                    ret,
+                    payload,
+                    response_status=response_status,
+                    response_content_type=response_content_type,
+                    raw_excerpt=raw_text[:300],
+                )
             return payload
 
         raise XianyuAPIError(api, ["FAIL_SYS_TOKEN_EXOIRED::令牌刷新失败"])
@@ -493,6 +521,9 @@ async def inspect_binding_cookie(
         "unread_total": 0,
         "upstream_api": None,
         "upstream_ret": [],
+        "upstream_status": None,
+        "upstream_content_type": None,
+        "upstream_excerpt": None,
         "request_context": get_request_context(),
     }
 
@@ -509,11 +540,20 @@ async def inspect_binding_cookie(
                 "health_score": min(result["health_score"], 0.45),
                 "upstream_api": exc.api,
                 "upstream_ret": exc.ret,
+                "upstream_status": exc.response_status,
+                "upstream_content_type": exc.response_content_type,
+                "upstream_excerpt": exc.raw_excerpt,
             }
         )
         return result
     except XianyuAPIError as exc:
-        logger.warning("xianyu binding inspection failed: api={} ret={}", exc.api, exc.ret)
+        logger.warning(
+            "xianyu binding inspection failed: api={} status={} ret={} excerpt={}",
+            exc.api,
+            exc.response_status,
+            exc.ret,
+            exc.raw_excerpt,
+        )
         result.update(
             {
                 "message": f"Cookie 已保存，但真实闲鱼校验失败：{exc}",
@@ -521,6 +561,9 @@ async def inspect_binding_cookie(
                 "health_score": min(result["health_score"], 0.6),
                 "upstream_api": exc.api,
                 "upstream_ret": exc.ret,
+                "upstream_status": exc.response_status,
+                "upstream_content_type": exc.response_content_type,
+                "upstream_excerpt": exc.raw_excerpt,
             }
         )
         return result
