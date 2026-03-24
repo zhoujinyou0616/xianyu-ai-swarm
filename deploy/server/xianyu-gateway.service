@@ -1,0 +1,16 @@
+[Unit]
+Description=Xianyu Gateway
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/apps/xianyu-ai-swarm/current
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=/home/ubuntu/apps/xianyu-ai-swarm/current/deploy/server/xianyu.env
+ExecStart=/home/ubuntu/apps/xianyu-ai-swarm/venv/bin/uvicorn services.xianyu_gateway.app:app --host 127.0.0.1 --port 13003
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
