@@ -31,8 +31,19 @@ interface BindingState {
 interface BindingValidationResult {
   ok: boolean;
   message: string;
+  status?: string;
   health_score: number;
   missing_keys: string[];
+  missing_recommended_keys?: string[];
+  cookie_keys?: string[];
+  upstream_api?: string | null;
+  upstream_ret?: string[];
+  request_context?: {
+    origin?: string;
+    referer?: string;
+    mtop_base?: string;
+    user_agent?: string;
+  };
   profile?: {
     user_id?: string;
     main_user_id?: string;
@@ -109,6 +120,15 @@ export default function AccountScreen() {
     loadData();
   }, []);
 
+  const buildValidationSummary = (result: BindingValidationResult) =>
+    `${result.message}${
+      result.profile?.resolved_xianyu_id ? `；识别账号：${result.profile.resolved_xianyu_id}` : ''
+    }${result.profile?.resolved_nickname ? `；识别昵称：${result.profile.resolved_nickname}` : ''}${
+      typeof result.unread_total === 'number' ? `；最近未读：${result.unread_total}` : ''
+    }${result.missing_keys?.length ? `；缺少字段：${result.missing_keys.join(', ')}` : ''}${
+      result.upstream_api ? `；上游接口：${result.upstream_api}` : ''
+    }${result.upstream_ret?.length ? `；上游返回：${result.upstream_ret.join(' | ')}` : ''}`;
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -167,11 +187,7 @@ export default function AccountScreen() {
       setFeedback({
         tone: result.ok ? 'success' : 'warning',
         title: result.ok ? 'Cookie 校验通过' : 'Cookie 校验未通过',
-        message: `${result.message}${
-          result.profile?.resolved_xianyu_id ? `；识别账号：${result.profile.resolved_xianyu_id}` : ''
-        }${result.profile?.resolved_nickname ? `；识别昵称：${result.profile.resolved_nickname}` : ''}${
-          typeof result.unread_total === 'number' ? `；最近未读：${result.unread_total}` : ''
-        }${result.missing_keys?.length ? `；缺少字段：${result.missing_keys.join(', ')}` : ''}`,
+        message: buildValidationSummary(result),
       });
 
       Alert.alert(
@@ -184,6 +200,10 @@ export default function AccountScreen() {
           typeof result.unread_total === 'number' ? `\n最近未读：${result.unread_total}` : ''
         }${
           result.missing_keys?.length ? `\n缺少字段：${result.missing_keys.join(', ')}` : ''
+        }${
+          result.upstream_api ? `\n上游接口：${result.upstream_api}` : ''
+        }${
+          result.upstream_ret?.length ? `\n上游返回：${result.upstream_ret.join('\n')}` : ''
         }`
       );
     } catch (error: any) {
@@ -462,18 +482,60 @@ export default function AccountScreen() {
             </View>
           )}
 
-          {lastValidation?.profile && (
+          {lastValidation && (
             <View style={styles.resultPanel}>
-              <Text style={styles.resultTitle}>最近一次识别结果</Text>
+              <Text style={styles.resultTitle}>最近一次校验结果</Text>
+              <Text style={styles.resultItem}>校验状态：{lastValidation.ok ? '通过' : '失败'}</Text>
+              <Text style={styles.resultItem}>系统状态：{lastValidation.status || '未知'}</Text>
               <Text style={styles.resultItem}>
-                识别账号：{lastValidation.profile.resolved_xianyu_id || lastValidation.profile.main_user_id || lastValidation.profile.user_id || '未识别'}
+                识别账号：{lastValidation.profile?.resolved_xianyu_id || lastValidation.profile?.main_user_id || lastValidation.profile?.user_id || '未识别'}
               </Text>
               <Text style={styles.resultItem}>
-                识别昵称：{lastValidation.profile.resolved_nickname || lastValidation.profile.display_name || lastValidation.profile.display_nick || '未识别'}
+                识别昵称：{lastValidation.profile?.resolved_nickname || lastValidation.profile?.display_name || lastValidation.profile?.display_nick || '未识别'}
               </Text>
               <Text style={styles.resultItem}>
                 最近未读：{typeof lastValidation.unread_total === 'number' ? lastValidation.unread_total : '未知'}
               </Text>
+              <Text style={styles.resultItem}>
+                检测字段：{lastValidation.cookie_keys?.length ? lastValidation.cookie_keys.join(', ') : '未识别'}
+              </Text>
+              {lastValidation.missing_keys?.length ? (
+                <Text style={[styles.resultItem, styles.warnText]}>
+                  缺少关键字段：{lastValidation.missing_keys.join(', ')}
+                </Text>
+              ) : null}
+              {lastValidation.missing_recommended_keys?.length ? (
+                <Text style={styles.resultItem}>
+                  建议补齐：{lastValidation.missing_recommended_keys.join(', ')}
+                </Text>
+              ) : null}
+              {lastValidation.upstream_api ? (
+                <Text style={styles.resultItem}>上游接口：{lastValidation.upstream_api}</Text>
+              ) : null}
+              {lastValidation.upstream_ret?.length ? (
+                <View style={styles.diagnosticBox}>
+                  <Text style={styles.diagnosticTitle}>上游返回</Text>
+                  {lastValidation.upstream_ret.map((item) => (
+                    <Text key={item} style={styles.diagnosticText}>
+                      • {item}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+              {lastValidation.request_context ? (
+                <View style={styles.diagnosticBox}>
+                  <Text style={styles.diagnosticTitle}>当前请求环境</Text>
+                  <Text style={styles.diagnosticText}>
+                    Referer：{lastValidation.request_context.referer || '未知'}
+                  </Text>
+                  <Text style={styles.diagnosticText}>
+                    Origin：{lastValidation.request_context.origin || '未知'}
+                  </Text>
+                  <Text style={styles.diagnosticText}>
+                    UA：{lastValidation.request_context.user_agent || '未知'}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           )}
 
@@ -660,6 +722,16 @@ const styles = StyleSheet.create({
   },
   resultTitle: { fontSize: 13, fontWeight: '900', color: xianyuColors.text, marginBottom: 8 },
   resultItem: { fontSize: 12, lineHeight: 18, color: xianyuColors.textMuted, marginBottom: 4 },
+  diagnosticBox: {
+    marginTop: 8,
+    backgroundColor: '#FFF9EC',
+    borderRadius: 10,
+    padding: 10,
+    borderWidth: 1,
+    borderColor: '#F4D9A6',
+  },
+  diagnosticTitle: { fontSize: 12, fontWeight: '900', color: xianyuColors.text, marginBottom: 6 },
+  diagnosticText: { fontSize: 11, lineHeight: 17, color: '#7A6347', marginBottom: 4 },
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 8 },
   actionButton: { flex: 1, borderRadius: 12 },
   syncButton: { marginTop: 12, borderRadius: 12 },

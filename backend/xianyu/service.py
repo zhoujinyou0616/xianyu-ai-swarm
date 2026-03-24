@@ -73,6 +73,15 @@ class LoginProfile:
         }
 
 
+def get_request_context() -> Dict[str, str]:
+    return {
+        "origin": GOOFISH_ORIGIN,
+        "referer": GOOFISH_IM_REFERER,
+        "mtop_base": GOOFISH_MTOP_BASE,
+        "user_agent": DEFAULT_USER_AGENT,
+    }
+
+
 def extract_cookie_map(raw_cookie: str) -> Dict[str, str]:
     result: Dict[str, str] = {}
     simple = SimpleCookie()
@@ -482,6 +491,9 @@ async def inspect_binding_cookie(
         "profile": None,
         "sessions_preview": [],
         "unread_total": 0,
+        "upstream_api": None,
+        "upstream_ret": [],
+        "request_context": get_request_context(),
     }
 
     try:
@@ -489,12 +501,26 @@ async def inspect_binding_cookie(
             login_profile = await client.get_login_user_info()
             web_profile = await client.get_web_profile()
             sessions = await client.get_sessions(fetch_num=fetch_sessions)
-    except XianyuSessionExpired:
+    except XianyuSessionExpired as exc:
         result.update(
             {
                 "message": "Cookie 已失效或闲鱼登录态过期",
                 "status": "expired",
                 "health_score": min(result["health_score"], 0.45),
+                "upstream_api": exc.api,
+                "upstream_ret": exc.ret,
+            }
+        )
+        return result
+    except XianyuAPIError as exc:
+        logger.warning("xianyu binding inspection failed: api={} ret={}", exc.api, exc.ret)
+        result.update(
+            {
+                "message": f"Cookie 已保存，但真实闲鱼校验失败：{exc}",
+                "status": "degraded",
+                "health_score": min(result["health_score"], 0.6),
+                "upstream_api": exc.api,
+                "upstream_ret": exc.ret,
             }
         )
         return result
