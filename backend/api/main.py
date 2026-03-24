@@ -56,6 +56,9 @@ app.add_middleware(
 
 @app.middleware("http")
 async def auth_middleware(request, call_next):
+    if request.method == "OPTIONS":
+        return await call_next(request)
+
     if not REQUIRE_AUTH:
         return await call_next(request)
 
