@@ -343,6 +343,7 @@ class XianyuMTopClient:
                 "Referer": GOOFISH_IM_REFERER,
                 "User-Agent": DEFAULT_USER_AGENT,
                 "Accept": "application/json, text/plain, */*",
+                "Content-Type": "application/x-www-form-urlencoded",
             },
             timeout=aiohttp.ClientTimeout(total=20),
         )
@@ -411,7 +412,7 @@ class XianyuMTopClient:
                 "ecode": "0",
                 "data": data_str,
             }
-            async with session.post(url, params=params) as response:
+            async with session.post(url, params=params, data="") as response:
                 raw_text = await response.text()
                 response_status = response.status
                 response_content_type = response.headers.get("content-type")

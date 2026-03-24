@@ -107,6 +107,7 @@ class GoofishMtopClient:
                 "Referer": GOOFISH_IM_REFERER,
                 "User-Agent": DEFAULT_USER_AGENT,
                 "Accept": "application/json, text/plain, */*",
+                "Content-Type": "application/x-www-form-urlencoded",
             },
             timeout=aiohttp.ClientTimeout(total=20),
         )
@@ -177,6 +178,7 @@ class GoofishMtopClient:
                     "ecode": "0",
                     "data": payload_json,
                 },
+                data="",
             ) as response:
                 text = await response.text()
 
