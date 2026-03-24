@@ -28,6 +28,27 @@ interface BindingState {
   };
 }
 
+interface BindingValidationResult {
+  ok: boolean;
+  message: string;
+  health_score: number;
+  missing_keys: string[];
+  profile?: {
+    user_id?: string;
+    main_user_id?: string;
+    display_name?: string;
+    display_nick?: string;
+    resolved_xianyu_id?: string;
+    resolved_nickname?: string;
+  };
+  sessions_preview?: Array<{
+    session_id?: string;
+    title?: string;
+    unread?: number;
+  }>;
+  unread_total?: number;
+}
+
 export default function AccountScreen() {
   const { apiBaseUrl, username, resetConnection } = useSession();
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -38,6 +59,7 @@ export default function AccountScreen() {
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -63,28 +85,43 @@ export default function AccountScreen() {
     }
   };
 
+  const applyResolvedProfile = (result?: BindingValidationResult) => {
+    const profile = result?.profile;
+    if (!profile) {
+      return;
+    }
+    if (!xianyuId.trim() && profile.resolved_xianyu_id) {
+      setXianyuId(profile.resolved_xianyu_id);
+    }
+    if (!nickname.trim() && (profile.resolved_nickname || profile.display_name || profile.display_nick)) {
+      setNickname(profile.resolved_nickname || profile.display_name || profile.display_nick || '');
+    }
+  };
+
   const handleCheck = async () => {
-    if (!xianyuId.trim() || !cookie.trim()) {
-      Alert.alert('信息不完整', '请先填写闲鱼 ID 和 Cookie');
+    if (!cookie.trim()) {
+      Alert.alert('信息不完整', '请先填写网页登录 Cookie');
       return;
     }
 
     setChecking(true);
     try {
-      const result = await client.post<{
-        ok: boolean;
-        message: string;
-        missing_keys: string[];
-        health_score: number;
-      }>('/accounts/binding/check', {
-        xianyu_id: xianyuId.trim(),
+      const result = await client.post<BindingValidationResult>('/accounts/binding/check', {
+        xianyu_id: xianyuId.trim() || undefined,
         nickname: nickname.trim(),
         cookie: cookie.trim(),
       });
+      applyResolvedProfile(result);
 
       Alert.alert(
         result.ok ? '校验通过' : '校验未通过',
         `${result.message}\n健康分：${Math.round(result.health_score * 100)}${
+          result.profile?.resolved_xianyu_id ? `\n识别账号：${result.profile.resolved_xianyu_id}` : ''
+        }${
+          result.profile?.resolved_nickname ? `\n识别昵称：${result.profile.resolved_nickname}` : ''
+        }${
+          typeof result.unread_total === 'number' ? `\n最近未读：${result.unread_total}` : ''
+        }${
           result.missing_keys?.length ? `\n缺少字段：${result.missing_keys.join(', ')}` : ''
         }`
       );
@@ -96,25 +133,54 @@ export default function AccountScreen() {
   };
 
   const handleSave = async () => {
-    if (!xianyuId.trim() || !cookie.trim()) {
-      Alert.alert('信息不完整', '请先填写闲鱼 ID 和 Cookie');
+    if (!cookie.trim()) {
+      Alert.alert('信息不完整', '请先填写网页登录 Cookie');
       return;
     }
 
     setSaving(true);
     try {
-      const result = await client.put<BindingState & { message?: string }>('/accounts/binding', {
-        xianyu_id: xianyuId.trim(),
-        nickname: nickname.trim(),
-        cookie: cookie.trim(),
-      });
+      const result = await client.put<BindingState & { message?: string; validation?: BindingValidationResult }>(
+        '/accounts/binding',
+        {
+          xianyu_id: xianyuId.trim() || undefined,
+          nickname: nickname.trim(),
+          cookie: cookie.trim(),
+        }
+      );
       setBinding(result);
+      applyResolvedProfile(result.validation);
       setCookie('');
       Alert.alert('保存成功', result.message ?? '闲鱼账号绑定已保存');
     } catch (error: any) {
       Alert.alert('保存失败', error?.response?.data?.detail ?? '请稍后重试');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      const result = await client.post<{
+        message: string;
+        sessions_total: number;
+        messages_total: number;
+        customers_total: number;
+      }>('/accounts/binding/sync', {
+        fetch_sessions: 8,
+        messages_per_session: 20,
+        preview_only: false,
+      });
+      await loadData();
+      Alert.alert(
+        '同步完成',
+        `${result.message}\n会话：${result.sessions_total}\n消息：${result.messages_total}\n客户：${result.customers_total}\n现在可以回到“消息”页查看同步进来的闲鱼会话。`
+      );
+    } catch (error: any) {
+      Alert.alert('同步失败', error?.response?.data?.detail ?? '请稍后重试');
+    } finally {
+      setSyncing(false);
     }
   };
 
@@ -199,17 +265,20 @@ export default function AccountScreen() {
             style={styles.input}
           />
           <Text style={styles.helperText}>
-            推荐在电脑浏览器登录闲鱼后复制完整 Cookie。当前版本会做关键字段校验并安全保存到商家自有服务器，为后续真实消息同步做准备。
+            推荐在电脑浏览器登录闲鱼后复制完整 Cookie。当前版本会先做真实闲鱼登录态校验，再把绑定信息安全保存到商家自有服务器。
           </Text>
 
           <View style={styles.actionRow}>
             <Button mode="outlined" onPress={handleCheck} loading={checking} style={styles.actionButton}>
-              校验 Cookie
+              真实校验
             </Button>
             <Button mode="contained" onPress={handleSave} loading={saving} style={styles.actionButton}>
               保存绑定
             </Button>
           </View>
+          <Button mode="contained-tonal" onPress={handleSync} loading={syncing} style={styles.syncButton}>
+            同步最近会话
+          </Button>
         </Card.Content>
       </Card>
 
@@ -280,6 +349,7 @@ const styles = StyleSheet.create({
   input: { backgroundColor: '#fff', marginBottom: 12 },
   actionRow: { flexDirection: 'row', gap: 12, marginTop: 8 },
   actionButton: { flex: 1, borderRadius: 12 },
+  syncButton: { marginTop: 12, borderRadius: 12 },
   switchButton: { marginTop: 10, borderRadius: 12, alignSelf: 'flex-start' },
   warnText: { color: xianyuColors.danger },
 });

@@ -107,36 +107,71 @@ async def get_conversations(
     db: Session = Depends(get_db)
 ):
     """获取会话列表"""
-    # 查询所有客户（模拟会话）
-    customers = db.query(Customer).offset((page - 1) * page_size).limit(page_size).all()
-    total = db.query(Customer).count()
-    
+    ordered_messages = db.query(DBMessage).order_by(DBMessage.created_at.desc()).all()
     conversations = []
-    for c in customers:
-        # 查询该客户的最新消息
-        latest_msg = db.query(DBMessage).filter(
-            DBMessage.customer_id == c.id
-        ).order_by(DBMessage.created_at.desc()).first()
-        
-        # 统计未读消息
+    seen_chat_ids: set[str] = set()
+
+    for latest_msg in ordered_messages:
+        chat_id = latest_msg.chat_id or latest_msg.customer_id or latest_msg.id
+        if not chat_id or chat_id in seen_chat_ids:
+            continue
+        seen_chat_ids.add(chat_id)
+
+        customer = None
+        if latest_msg.customer_id:
+            customer = db.query(Customer).filter(Customer.id == latest_msg.customer_id).first()
+
         unread = db.query(DBMessage).filter(
-            DBMessage.customer_id == c.id,
-            DBMessage.direction == 'inbound',
-            DBMessage.sentiment == None  # 假设未处理
+            DBMessage.chat_id == chat_id,
+            DBMessage.direction == "inbound",
+            DBMessage.sentiment == None,
         ).count()
-        
-        conversations.append({
-            "id": c.id,
-            "customer_id": c.xianyu_id,
-            "customer_name": c.name or "匿名用户",
-            "customer_level": "VIP" if (c.clv_score or 0) > 100 else ("老客户" if (c.clv_score or 0) > 50 else "新客户"),
-            "last_message": latest_msg.content[:50] if latest_msg else "暂无消息",
-            "unread_count": unread,
-            "last_time": latest_msg.created_at if latest_msg else c.created_at
-        })
-    
+
+        conversations.append(
+            {
+                "id": chat_id,
+                "customer_id": customer.xianyu_id if customer else str(latest_msg.customer_id or chat_id),
+                "customer_name": customer.name if customer and customer.name else "匿名用户",
+                "customer_level": pick_customer_level(customer),
+                "last_message": latest_msg.content[:50] if latest_msg.content else "暂无消息",
+                "unread_count": unread,
+                "last_time": latest_msg.created_at,
+            }
+        )
+
+    if not conversations:
+        customers = db.query(Customer).offset((page - 1) * page_size).limit(page_size).all()
+        total = db.query(Customer).count()
+        for customer in customers:
+            latest_msg = (
+                db.query(DBMessage)
+                .filter(DBMessage.customer_id == customer.id)
+                .order_by(DBMessage.created_at.desc())
+                .first()
+            )
+            conversations.append(
+                {
+                    "id": latest_msg.chat_id if latest_msg and latest_msg.chat_id else customer.id,
+                    "customer_id": customer.xianyu_id,
+                    "customer_name": customer.name or "匿名用户",
+                    "customer_level": pick_customer_level(customer),
+                    "last_message": latest_msg.content[:50] if latest_msg else "暂无消息",
+                    "unread_count": 0,
+                    "last_time": latest_msg.created_at if latest_msg else customer.created_at,
+                }
+            )
+        return {
+            "conversations": conversations,
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+        }
+
+    total = len(conversations)
+    start = (page - 1) * page_size
+    end = start + page_size
     return {
-        "conversations": conversations,
+        "conversations": conversations[start:end],
         "total": total,
         "page": page,
         "page_size": page_size
@@ -152,17 +187,17 @@ async def get_messages(
 ):
     """获取会话消息列表"""
     db.query(DBMessage).filter(
-        DBMessage.customer_id == conversation_id,
+        DBMessage.chat_id == conversation_id,
         DBMessage.direction == "inbound",
         DBMessage.sentiment == None,
     ).update({"sentiment": "read"}, synchronize_session=False)
     db.commit()
 
     messages = db.query(DBMessage).filter(
-        DBMessage.customer_id == conversation_id
+        DBMessage.chat_id == conversation_id
     ).order_by(DBMessage.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
     
-    total = db.query(DBMessage).filter(DBMessage.customer_id == conversation_id).count()
+    total = db.query(DBMessage).filter(DBMessage.chat_id == conversation_id).count()
     
     return {
         "messages": [
@@ -184,21 +219,23 @@ async def get_messages(
 @router.post("/send")
 async def send_message(message: SendMessage, db: Session = Depends(get_db)):
     """发送消息"""
-    customer = db.query(Customer).filter(Customer.id == message.conversation_id).first()
     latest_msg = (
         db.query(DBMessage)
-        .filter(DBMessage.customer_id == message.conversation_id)
+        .filter(DBMessage.chat_id == message.conversation_id)
         .order_by(DBMessage.created_at.desc())
         .first()
     )
-
-    chat_id = latest_msg.chat_id if latest_msg and latest_msg.chat_id else message.conversation_id
+    customer = None
+    if latest_msg and latest_msg.customer_id:
+        customer = db.query(Customer).filter(Customer.id == latest_msg.customer_id).first()
+    elif message.conversation_id:
+        customer = db.query(Customer).filter(Customer.id == message.conversation_id).first()
 
     # 创建消息记录
     new_msg = DBMessage(
         id=str(uuid4()),
-        chat_id=chat_id,
-        customer_id=customer.id if customer else message.conversation_id,
+        chat_id=message.conversation_id,
+        customer_id=customer.id if customer else (latest_msg.customer_id if latest_msg else message.conversation_id),
         direction="outbound",
         content=message.content,
         created_at=datetime.utcnow()
