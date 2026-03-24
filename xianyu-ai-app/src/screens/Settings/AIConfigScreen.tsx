@@ -152,7 +152,12 @@ export default function AIConfigScreen() {
   const currentPreset = getBusinessPreset(config.business_preset);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       <Card style={styles.card}>
         <Card.Content>
           <Text style={styles.sectionTitle}>行业预设</Text>

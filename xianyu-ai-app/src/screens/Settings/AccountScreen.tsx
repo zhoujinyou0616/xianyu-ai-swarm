@@ -383,7 +383,12 @@ export default function AccountScreen() {
   const gatewayEnabled = gatewayStatus?.enabled !== false;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       <Card style={styles.hero}>
         <Card.Content style={styles.heroContent}>
           <Avatar.Text size={72} label="卖" style={styles.avatar} color={xianyuColors.text} />

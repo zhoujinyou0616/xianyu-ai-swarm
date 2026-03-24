@@ -95,7 +95,12 @@ export default function NegotiationStrategyScreen() {
   const currentPreset = getBusinessPreset(presetKey);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       <Card style={styles.card}>
         <Card.Content>
           <Text style={styles.sectionTitle}>行业预设</Text>

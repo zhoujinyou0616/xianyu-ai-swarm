@@ -101,7 +101,12 @@ export default function BrowserAgentScreen() {
   const serverOrigin = apiBaseUrl ? deriveServerOrigin(apiBaseUrl) : 'http://你的服务器:13000';
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       <Card style={styles.heroCard}>
         <Card.Content>
           <Text style={styles.heroTitle}>浏览器执行器</Text>

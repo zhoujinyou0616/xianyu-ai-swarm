@@ -120,7 +120,11 @@ export default function MessageTemplateScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
         {editingId && (
           <Card style={styles.editorCard}>
             <Card.Content>

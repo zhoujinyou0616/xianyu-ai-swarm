@@ -60,7 +60,11 @@ export default function NotificationConfigScreen() {
   };
 
   return (
-    <ScrollView style={styles.container}>
+    <ScrollView
+      style={styles.container}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       <Card style={styles.card}>
         <Card.Content>
           <Text style={styles.sectionTitle}>通知方式</Text>

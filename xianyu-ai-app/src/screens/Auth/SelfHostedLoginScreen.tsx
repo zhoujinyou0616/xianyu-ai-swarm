@@ -100,7 +100,12 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+    >
       <Card style={styles.hero}>
         <Card.Content>
           <Text style={styles.title}>闲鱼 AI 客服</Text>
