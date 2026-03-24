@@ -54,14 +54,14 @@ export default function App() {
     token: string;
     username: string;
   }) => {
-    await Promise.all([
+    setApiBaseUrl(payload.apiBaseUrl);
+    setToken(payload.token);
+    setUsername(payload.username);
+    await Promise.allSettled([
       setStoredApiBaseUrl(payload.apiBaseUrl),
       setStoredAuthToken(payload.token),
       setStoredUsername(payload.username),
     ]);
-    setApiBaseUrl(payload.apiBaseUrl);
-    setToken(payload.token);
-    setUsername(payload.username);
   };
 
   const handleSignOut = async () => {
