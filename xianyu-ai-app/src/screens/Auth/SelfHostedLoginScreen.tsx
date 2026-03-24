@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Button, Card, SegmentedButtons, TextInput } from 'react-native-paper';
 import axios from 'axios';
 import {
   DEFAULT_API_BASE_URL,
   deriveHealthUrl,
   normalizeApiBaseUrl,
+  persistStoredSession,
 } from '../../lib/selfHostStorage';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 
@@ -19,6 +20,7 @@ interface Props {
 }
 
 type Mode = 'login' | 'register';
+type FeedbackTone = 'success' | 'warning' | 'danger' | 'info';
 
 export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticated }: Props) {
   const [mode, setMode] = useState<Mode>('login');
@@ -27,6 +29,7 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [feedback, setFeedback] = useState<null | { tone: FeedbackTone; title: string; message: string }>(null);
 
   const normalizedApiBaseUrl = useMemo(() => normalizeApiBaseUrl(serverUrl), [serverUrl]);
 
@@ -40,8 +43,18 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
       const { data } = await axios.get(deriveHealthUrl(normalizedApiBaseUrl), {
         timeout: 6000,
       });
+      setFeedback({
+        tone: 'success',
+        title: '服务器连接成功',
+        message: `服务状态：${data.status ?? 'ok'}。可以继续登录商家后台。`,
+      });
       Alert.alert('连接成功', `服务器状态：${data.status ?? 'ok'}`);
     } catch (error) {
+      setFeedback({
+        tone: 'danger',
+        title: '服务器连接失败',
+        message: '请检查服务器地址、端口和网络连通性。',
+      });
       Alert.alert('连接失败', '请检查服务器地址、端口和网络连通性');
     } finally {
       setChecking(false);
@@ -60,6 +73,11 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
 
     setLoading(true);
     try {
+      setFeedback({
+        tone: 'info',
+        title: mode === 'register' ? '正在初始化管理员' : '正在登录',
+        message: '已发起请求，请稍候。',
+      });
       if (mode === 'register') {
         await axios.post(
           `${normalizedApiBaseUrl}/auth/register`,
@@ -84,15 +102,37 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
         }
       );
 
-      await onAuthenticated({
+      const authPayload = {
         apiBaseUrl: normalizedApiBaseUrl,
         token: data.access_token,
         username: username.trim(),
+      };
+
+      setFeedback({
+        tone: 'success',
+        title: '登录成功',
+        message: '正在进入商家后台…',
       });
+
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        await persistStoredSession(authPayload);
+        void onAuthenticated(authPayload);
+        window.setTimeout(() => {
+          window.location.reload();
+        }, 80);
+        return;
+      }
+
+      await onAuthenticated(authPayload);
     } catch (error: any) {
       const detail =
         error?.response?.data?.detail ??
         (mode === 'register' ? '管理员初始化或登录失败' : '登录失败');
+      setFeedback({
+        tone: 'danger',
+        title: mode === 'register' ? '初始化失败' : '登录失败',
+        message: String(detail),
+      });
       Alert.alert(mode === 'register' ? '初始化失败' : '登录失败', String(detail));
     } finally {
       setLoading(false);
@@ -172,6 +212,23 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
           <Button mode="contained" onPress={handleSubmit} loading={loading} style={styles.primaryButton}>
             {mode === 'register' ? '初始化并登录' : '登录商家后台'}
           </Button>
+          {feedback ? (
+            <View
+              style={[
+                styles.feedbackBox,
+                feedback.tone === 'success'
+                  ? styles.feedbackSuccess
+                  : feedback.tone === 'danger'
+                    ? styles.feedbackDanger
+                    : feedback.tone === 'warning'
+                      ? styles.feedbackWarning
+                      : styles.feedbackInfo,
+              ]}
+            >
+              <Text style={styles.feedbackTitle}>{feedback.title}</Text>
+              <Text style={styles.feedbackMessage}>{feedback.message}</Text>
+            </View>
+          ) : null}
         </Card.Content>
       </Card>
     </ScrollView>
@@ -205,4 +262,37 @@ const styles = StyleSheet.create({
   helperText: { fontSize: 12, color: xianyuColors.textMuted, lineHeight: 18, marginBottom: 12 },
   primaryButton: { marginTop: 8, borderRadius: 14, backgroundColor: xianyuColors.primaryDeep },
   segment: { marginBottom: 16 },
+  feedbackBox: {
+    marginTop: 12,
+    borderRadius: 16,
+    padding: 12,
+    borderWidth: 1,
+  },
+  feedbackSuccess: {
+    backgroundColor: '#F2FBF4',
+    borderColor: '#B7E3C1',
+  },
+  feedbackDanger: {
+    backgroundColor: '#FFF1F0',
+    borderColor: '#FFCCC7',
+  },
+  feedbackWarning: {
+    backgroundColor: '#FFF8E6',
+    borderColor: '#FFD591',
+  },
+  feedbackInfo: {
+    backgroundColor: '#F5F9FF',
+    borderColor: '#B7D3FF',
+  },
+  feedbackTitle: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: xianyuColors.text,
+  },
+  feedbackMessage: {
+    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 18,
+    color: xianyuColors.textMuted,
+  },
 });

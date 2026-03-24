@@ -108,3 +108,15 @@ export async function clearStoredSession(): Promise<void> {
     removeItem(USERNAME_KEY),
   ]);
 }
+
+export async function persistStoredSession(payload: {
+  apiBaseUrl: string;
+  token: string;
+  username: string;
+}): Promise<void> {
+  await Promise.all([
+    setStoredApiBaseUrl(payload.apiBaseUrl),
+    setStoredAuthToken(payload.token),
+    setStoredUsername(payload.username),
+  ]);
+}

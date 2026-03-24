@@ -15,9 +15,7 @@ import {
   getStoredApiBaseUrl,
   getStoredAuthToken,
   getStoredUsername,
-  setStoredApiBaseUrl,
-  setStoredAuthToken,
-  setStoredUsername,
+  persistStoredSession,
 } from './src/lib/selfHostStorage';
 import { store } from './src/store';
 import { xianyuPaperTheme } from './src/theme/xianyuTheme';
@@ -57,11 +55,7 @@ export default function App() {
     setApiBaseUrl(payload.apiBaseUrl);
     setToken(payload.token);
     setUsername(payload.username);
-    await Promise.allSettled([
-      setStoredApiBaseUrl(payload.apiBaseUrl),
-      setStoredAuthToken(payload.token),
-      setStoredUsername(payload.username),
-    ]);
+    await Promise.allSettled([persistStoredSession(payload)]);
   };
 
   const handleSignOut = async () => {
