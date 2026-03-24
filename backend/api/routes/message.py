@@ -15,7 +15,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from database import Customer, Message as DBMessage, SessionLocal
+from backend.gateway import ensure_gateway_connected, get_gateway_client, get_gateway_status_for_account
+from database import Account, Customer, Message as DBMessage, SessionLocal
 from backend.api.routes.config import get_current_ai_config
 from backend.message_runtime import (
     MANUAL_REVIEW_LABELS,
@@ -77,6 +78,28 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def _latest_bound_account(db: Session) -> Optional[Account]:
+    return db.query(Account).order_by(Account.updated_at.desc()).first()
+
+
+def _resolve_peer_user_id(
+    *,
+    db: Session,
+    conversation_id: str,
+    latest_msg: Optional[DBMessage],
+) -> Optional[str]:
+    customer: Optional[Customer] = None
+    if latest_msg and latest_msg.customer_id:
+        customer = db.query(Customer).filter(Customer.id == latest_msg.customer_id).first()
+
+    if customer and customer.xianyu_id:
+        return customer.xianyu_id
+
+    if latest_msg and latest_msg.customer_id:
+        return str(latest_msg.customer_id)
+    return None
 
 
 async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any]:
@@ -231,6 +254,25 @@ async def send_message(message: SendMessage, db: Session = Depends(get_db)):
     elif message.conversation_id:
         customer = db.query(Customer).filter(Customer.id == message.conversation_id).first()
 
+    delivery = "demo_store"
+    gateway_client = get_gateway_client()
+    bound_account = _latest_bound_account(db)
+    peer_user_id = _resolve_peer_user_id(
+        db=db,
+        conversation_id=message.conversation_id,
+        latest_msg=latest_msg,
+    )
+
+    if gateway_client.enabled and bound_account and peer_user_id:
+        await ensure_gateway_connected(bound_account, auto_start_live=False)
+        gateway_result = await gateway_client.send_message(
+            account_id=bound_account.id,
+            conversation_id=message.conversation_id,
+            peer_user_id=peer_user_id,
+            content=message.content,
+        )
+        delivery = str(gateway_result.get("delivery") or "gateway")
+
     # 创建消息记录
     new_msg = DBMessage(
         id=str(uuid4()),
@@ -247,8 +289,67 @@ async def send_message(message: SendMessage, db: Session = Depends(get_db)):
     return {
         "message_id": new_msg.id,
         "status": "sent",
+        "delivery": delivery,
         "content": message.content,
         "create_time": new_msg.created_at
+    }
+
+
+@router.post("/send-real")
+async def send_real_message(message: SendMessage, db: Session = Depends(get_db)):
+    """强制走闲鱼真实发送链路"""
+    gateway_client = get_gateway_client()
+    if not gateway_client.enabled:
+        raise HTTPException(status_code=503, detail="闲鱼网关未配置")
+
+    bound_account = _latest_bound_account(db)
+    if not bound_account:
+        raise HTTPException(status_code=404, detail="还没有绑定闲鱼账号")
+
+    latest_msg = (
+        db.query(DBMessage)
+        .filter(DBMessage.chat_id == message.conversation_id)
+        .order_by(DBMessage.created_at.desc())
+        .first()
+    )
+    customer = None
+    if latest_msg and latest_msg.customer_id:
+        customer = db.query(Customer).filter(Customer.id == latest_msg.customer_id).first()
+
+    peer_user_id = _resolve_peer_user_id(
+        db=db,
+        conversation_id=message.conversation_id,
+        latest_msg=latest_msg,
+    )
+    if not peer_user_id:
+        raise HTTPException(status_code=400, detail="无法识别该会话的买家 ID")
+
+    await ensure_gateway_connected(bound_account, auto_start_live=False)
+    gateway_result = await gateway_client.send_message(
+        account_id=bound_account.id,
+        conversation_id=message.conversation_id,
+        peer_user_id=peer_user_id,
+        content=message.content,
+    )
+
+    new_msg = DBMessage(
+        id=str(uuid4()),
+        chat_id=message.conversation_id,
+        customer_id=customer.id if customer else (latest_msg.customer_id if latest_msg else message.conversation_id),
+        direction="outbound",
+        content=message.content,
+        created_at=datetime.utcnow()
+    )
+    db.add(new_msg)
+    db.commit()
+    db.refresh(new_msg)
+
+    return {
+        "message_id": new_msg.id,
+        "status": "sent",
+        "delivery": gateway_result.get("delivery"),
+        "content": message.content,
+        "create_time": new_msg.created_at,
     }
 
 
@@ -334,3 +435,32 @@ async def auto_reply_message(
         "reply": workflow.metadata.get("reply"),
         "workflow_run_id": workflow.run_id,
     }
+
+
+@router.get("/live/status")
+async def get_live_status(db: Session = Depends(get_db)):
+    account = _latest_bound_account(db)
+    return await get_gateway_status_for_account(account)
+
+
+@router.post("/live/start")
+async def start_live_sync(db: Session = Depends(get_db)):
+    account = _latest_bound_account(db)
+    if not account:
+        raise HTTPException(status_code=404, detail="还没有绑定闲鱼账号")
+    gateway_client = get_gateway_client()
+    if not gateway_client.enabled:
+        raise HTTPException(status_code=503, detail="闲鱼网关未配置")
+    await ensure_gateway_connected(account, auto_start_live=False)
+    return await gateway_client.start_live(account.id)
+
+
+@router.post("/live/stop")
+async def stop_live_sync(db: Session = Depends(get_db)):
+    account = _latest_bound_account(db)
+    if not account:
+        raise HTTPException(status_code=404, detail="还没有绑定闲鱼账号")
+    gateway_client = get_gateway_client()
+    if not gateway_client.enabled:
+        raise HTTPException(status_code=503, detail="闲鱼网关未配置")
+    return await gateway_client.stop_live(account.id)

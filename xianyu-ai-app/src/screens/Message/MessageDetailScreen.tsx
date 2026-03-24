@@ -10,10 +10,10 @@ import {
   View,
   FlatList,
 } from 'react-native';
-import { useRoute } from '@react-navigation/native';
+import { useIsFocused, useRoute } from '@react-navigation/native';
 import { Button, Card, Chip, Divider } from 'react-native-paper';
 import client from '../../api/client';
-import { AssistantSuggestion, messageApi, Message } from '../../api/message';
+import { AssistantSuggestion, LiveStatus, messageApi, Message } from '../../api/message';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 
 interface MessageTemplate {
@@ -29,10 +29,12 @@ interface AIConfig {
 
 export default function MessageDetailScreen() {
   const route = useRoute();
+  const isFocused = useIsFocused();
   const listRef = useRef<FlatList<Message>>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [inputText, setInputText] = useState('');
   const [assistantSuggestion, setAssistantSuggestion] = useState<AssistantSuggestion | null>(null);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
   const [templates, setTemplates] = useState<MessageTemplate[]>([]);
   const [latestCustomerMessageId, setLatestCustomerMessageId] = useState('');
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
@@ -45,11 +47,40 @@ export default function MessageDetailScreen() {
     }
   }, [conversationId]);
 
+  useEffect(() => {
+    if (!conversationId || !liveStatus?.live_active || !isFocused) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      loadMessages(conversationId, false, true).catch((error) => {
+        console.error('实时刷新消息失败', error);
+      });
+      refreshLiveStatus().catch((error) => {
+        console.error('刷新实时状态失败', error);
+      });
+    }, 6000);
+
+    return () => clearInterval(timer);
+  }, [conversationId, isFocused, liveStatus?.live_active]);
+
+  const refreshLiveStatus = async () => {
+    try {
+      const status = await messageApi.getLiveStatus();
+      setLiveStatus(status);
+      return status;
+    } catch (error) {
+      console.error('加载实时状态失败', error);
+      return null;
+    }
+  };
+
   const bootstrapConversation = async () => {
     try {
-      const [configResult, templateResult] = await Promise.allSettled([
+      const [configResult, templateResult, liveStatusResult] = await Promise.allSettled([
         client.get<AIConfig>('/config/ai'),
         client.get<{ templates?: MessageTemplate[] }>('/templates?enabled=true'),
+        messageApi.getLiveStatus(),
       ]);
 
       const nextAutoReplyEnabled =
@@ -60,6 +91,12 @@ export default function MessageDetailScreen() {
         setTemplates(templateResult.value.templates);
       } else {
         setTemplates([]);
+      }
+
+      if (liveStatusResult.status === 'fulfilled') {
+        setLiveStatus(liveStatusResult.value);
+      } else {
+        setLiveStatus(null);
       }
 
       await loadMessages(conversationId, nextAutoReplyEnabled);
@@ -205,6 +242,30 @@ export default function MessageDetailScreen() {
 
   const renderFooter = () => (
     <View style={styles.footerPanels}>
+      {liveStatus && (
+        <Card style={styles.liveCard}>
+          <Card.Content>
+            <View style={styles.aiHeader}>
+              <Text style={styles.liveTitle}>📡 实时同步</Text>
+              <Chip compact style={liveStatus.live_active ? styles.statusChip : styles.manualReviewChip}>
+                {liveStatus.live_active ? '已开启' : liveStatus.enabled ? '未开启' : '未配置'}
+              </Chip>
+            </View>
+            <Divider style={styles.cardDivider} />
+            <Text style={styles.metaText}>
+              通道状态：{liveStatus.connected ? '已连接' : '未连接'} / {liveStatus.live_mode}
+            </Text>
+            <Text style={styles.metaText}>
+              最近同步：{liveStatus.last_sync_at ? new Date(liveStatus.last_sync_at).toLocaleString() : '暂无'}
+            </Text>
+            {liveStatus.last_error ? (
+              <Text style={styles.manualReviewText}>{liveStatus.last_error}</Text>
+            ) : (
+              <Text style={styles.metaText}>实时同步开启后，这个会话会自动刷新新消息。</Text>
+            )}
+          </Card.Content>
+        </Card>
+      )}
       {assistantSuggestion && (
         <Card style={styles.aiCard}>
           <Card.Content>
@@ -372,8 +433,16 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     ...xianyuShadow,
   },
+  liveCard: {
+    backgroundColor: '#FFF9EC',
+    borderWidth: 1,
+    borderColor: '#F6E6CA',
+    borderRadius: 22,
+    ...xianyuShadow,
+  },
   aiHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   aiTitle: { fontWeight: '900', color: xianyuColors.primaryDeep, fontSize: 15 },
+  liveTitle: { fontWeight: '900', color: xianyuColors.text, fontSize: 15 },
   statusChip: { backgroundColor: '#E8F5E9' },
   manualReviewChip: { backgroundColor: '#FFF3E0' },
   cardDivider: { marginVertical: 12 },

@@ -60,6 +60,24 @@ export interface AutoReplyResult {
   workflow_run_id?: string;
 }
 
+export interface LiveStatus {
+  enabled: boolean;
+  connected: boolean;
+  live_active: boolean;
+  live_mode: string;
+  last_error?: string | null;
+  last_sync_at?: string | null;
+  last_signal_at?: string | null;
+}
+
+export interface SendMessageResult {
+  message_id: string;
+  status: string;
+  delivery?: string;
+  content: string;
+  create_time: string;
+}
+
 export const messageApi = {
   // 获取会话列表
   getConversations: (page = 1, pageSize = 20) =>
@@ -75,7 +93,7 @@ export const messageApi = {
   
   // 发送消息
   sendMessage: (conversationId: string, content: string) =>
-    client.post(`${API_ENDPOINTS.MESSAGES}/send`, { conversation_id: conversationId, content }),
+    client.post<SendMessageResult>(`${API_ENDPOINTS.MESSAGES}/send`, { conversation_id: conversationId, content }),
   
   // 获取 AI 建议
   getAIAssistant: (messageId: string) =>
@@ -84,4 +102,10 @@ export const messageApi = {
   // 执行 AI 自动回复
   autoReply: (messageId: string, force = false) =>
     client.post<AutoReplyResult>(`${API_ENDPOINTS.MESSAGES}/${messageId}/auto-reply`, { force }),
+
+  getLiveStatus: () => client.get<LiveStatus>(`${API_ENDPOINTS.MESSAGES}/live/status`),
+
+  startLive: () => client.post<{ message: string; status: LiveStatus }>(`${API_ENDPOINTS.MESSAGES}/live/start`),
+
+  stopLive: () => client.post<{ message: string; status: LiveStatus }>(`${API_ENDPOINTS.MESSAGES}/live/stop`),
 };

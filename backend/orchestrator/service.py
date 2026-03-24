@@ -12,8 +12,9 @@ from agents.action.auto_reply_agent import AutoReplyAgent
 from agents.brain.decision_engine_agent import DecisionEngineAgent
 from agents.memory.customer_profile_agent import CustomerProfileAgent
 from agents.perception.message_monitor_agent import MessageMonitorAgent
-from database import Customer, Message as DBMessage
+from database import Account, Customer, Message as DBMessage
 from backend.api.routes.config import get_current_ai_config
+from backend.gateway import ensure_gateway_connected, get_gateway_client
 from backend.llm_provider import generate_customer_reply
 from backend.message_runtime import (
     MANUAL_REVIEW_LABELS,
@@ -318,13 +319,29 @@ class MessageWorkflowService:
             created_at=datetime.utcnow(),
         )
         msg.sentiment = "processed"
+
+        delivery_summary = "已写入自动回复并完成发送动作"
+        gateway_client = get_gateway_client()
+        bound_account = db.query(Account).order_by(Account.updated_at.desc()).first()
+        customer = db.query(Customer).filter(Customer.id == msg.customer_id).first() if msg.customer_id else None
+        if gateway_client.enabled and bound_account and customer and customer.xianyu_id:
+            await ensure_gateway_connected(bound_account, auto_start_live=False)
+            gateway_result = await gateway_client.send_message(
+                account_id=bound_account.id,
+                conversation_id=reply.chat_id,
+                peer_user_id=customer.xianyu_id,
+                content=reply.content,
+            )
+            state.metadata["delivery"] = gateway_result.get("delivery")
+            delivery_summary = f"已通过闲鱼实时通道发送自动回复（{gateway_result.get('delivery', 'gateway')}）"
+
         db.add(reply)
         db.commit()
         db.refresh(reply)
 
         state.status = "sent"
         state.metadata["reply"] = self._serialize_message(reply)
-        state.add_trace(step="delivery", status="sent", summary="已写入自动回复并完成发送动作")
+        state.add_trace(step="delivery", status="sent", summary=delivery_summary)
 
         try:
             await manager.notify_ai_reply(

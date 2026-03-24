@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   RefreshControl,
@@ -8,8 +8,9 @@ import {
   View,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
-import { useNavigation } from '@react-navigation/native';
-import { Avatar, Badge } from 'react-native-paper';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { Avatar, Badge, Chip } from 'react-native-paper';
+import { LiveStatus, messageApi } from '../../api/message';
 import { fetchConversations, setCurrentConversation } from '../../store/messageSlice';
 import { RootState } from '../../store';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
@@ -17,11 +18,29 @@ import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 export default function MessageListScreen() {
   const dispatch = useDispatch();
   const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const { conversations, loading } = useSelector((state: RootState) => state.messages);
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
 
   useEffect(() => {
     dispatch(fetchConversations() as any);
+    refreshLiveStatus().catch((error) => {
+      console.error('加载实时状态失败', error);
+    });
   }, [dispatch]);
+
+  useEffect(() => {
+    if (!liveStatus?.live_active || !isFocused) {
+      return;
+    }
+    const timer = setInterval(() => {
+      dispatch(fetchConversations() as any);
+      refreshLiveStatus().catch((error) => {
+        console.error('刷新实时状态失败', error);
+      });
+    }, 6000);
+    return () => clearInterval(timer);
+  }, [dispatch, isFocused, liveStatus?.live_active]);
 
   const summary = useMemo(() => {
     const unread = conversations.reduce((sum, item) => sum + item.unread_count, 0);
@@ -29,8 +48,17 @@ export default function MessageListScreen() {
     return { unread, vip };
   }, [conversations]);
 
+  const refreshLiveStatus = async () => {
+    const status = await messageApi.getLiveStatus();
+    setLiveStatus(status);
+    return status;
+  };
+
   const handleRefresh = () => {
     dispatch(fetchConversations() as any);
+    refreshLiveStatus().catch((error) => {
+      console.error('刷新实时状态失败', error);
+    });
   };
 
   const handlePress = (conversation: any) => {
@@ -94,6 +122,18 @@ export default function MessageListScreen() {
               <Text style={styles.heroSubtitle}>
                 VIP 客户 {summary.vip} 位，建议优先处理高意向咨询。
               </Text>
+              {liveStatus && (
+                <View style={styles.liveBadgeRow}>
+                  <Chip compact style={liveStatus.live_active ? styles.liveChip : styles.liveChipMuted}>
+                    {liveStatus.live_active ? '实时同步已开启' : liveStatus.enabled ? '实时同步未开启' : '实时网关未配置'}
+                  </Chip>
+                  {liveStatus.connected && (
+                    <Chip compact style={styles.liveSignalChip}>
+                      通道 {liveStatus.live_mode}
+                    </Chip>
+                  )}
+                </View>
+              )}
             </View>
             <View style={styles.heroStats}>
               <View style={styles.heroStat}>
@@ -134,6 +174,10 @@ const styles = StyleSheet.create({
   heroEyebrow: { fontSize: 12, fontWeight: '800', color: xianyuColors.primaryDeep, marginBottom: 6 },
   heroTitle: { fontSize: 22, fontWeight: '900', color: xianyuColors.text, marginBottom: 6 },
   heroSubtitle: { fontSize: 13, lineHeight: 20, color: xianyuColors.textMuted },
+  liveBadgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  liveChip: { backgroundColor: '#FFF4CF' },
+  liveChipMuted: { backgroundColor: '#FFF1E8' },
+  liveSignalChip: { backgroundColor: '#EAF7EE' },
   heroStats: {
     flexDirection: 'row',
     alignItems: 'center',

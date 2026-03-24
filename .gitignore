@@ -40,8 +40,7 @@ xianyu-ai-app/node_modules/
 xianyu-ai-app/.expo/
 xianyu-ai-app/dist/
 xianyu-ai-app/dist-deploy/
-xianyu-ai-app/dist-selfhost-check/
-xianyu-ai-app/dist-selfhost-check-2/
+xianyu-ai-app/dist-selfhost-check*/
 xianyu-ai-app/web-build/
 xianyu-web/node_modules/
 xianyu-web/dist/

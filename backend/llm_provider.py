@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional
 
 from openai import AsyncOpenAI
 
+from backend.skillpacks.loader import load_profit_shrimp_playbook
+
 
 MODEL_PRESETS: Dict[str, Dict[str, str]] = {
     "qwen-flash": {
@@ -70,6 +72,7 @@ async def generate_customer_reply(
     style_examples_text = ""
     if isinstance(style_examples, list) and style_examples:
         style_examples_text = "\n".join(f"- {item}" for item in style_examples[:3])
+    shrimp_reply_playbook = load_profit_shrimp_playbook("reply")
 
     system_prompt = f"""
 你是闲鱼二手交易商家的客服助手。你的任务是生成一条可以直接发给客户的中文回复。
@@ -85,7 +88,9 @@ async def generate_customer_reply(
 8. 卖家个人风格总结：{ai_config.get("seller_style_summary", "")}
 9. 尽量模仿这些示例回复的节奏和用词：
 {style_examples_text or "- 暂无示例，保持自然成交口吻"}
-10. 不要输出 JSON，不要解释，只输出最终回复文案
+10. 额外遵循这套“赚钱的虾”成交打法：
+{shrimp_reply_playbook or "- 先接住客户，再推进成交；售后风险转人工。"}
+11. 不要输出 JSON，不要解释，只输出最终回复文案
 """.strip()
 
     user_prompt = f"""
@@ -134,6 +139,7 @@ async def run_copilot_command(
         return None
 
     facts_text = "\n".join(f"- {item}" for item in facts[:20]) or "- 暂无事实数据"
+    shrimp_copilot_playbook = load_profit_shrimp_playbook("copilot")
     system_prompt = """
 你是闲鱼商家的经营 Copilot。你的任务是根据给定事实，生成一个简洁、能执行的中文答复。
 
@@ -142,8 +148,10 @@ async def run_copilot_command(
 2. 所有结论必须基于提供的事实，不要虚构平台数据
 3. 语言要像商家经营助手，不要写成长报告
 4. 如果用户是要求生成话术，就直接给可复制的话术
-5. 不输出 JSON
-""".strip()
+5. 额外遵循“赚钱的虾”经营打法：
+{playbook}
+6. 不输出 JSON
+""".strip().format(playbook=shrimp_copilot_playbook or "- 先清理高价值客户，再处理低库存和商品优化。")
 
     user_prompt = f"""
 用户指令：

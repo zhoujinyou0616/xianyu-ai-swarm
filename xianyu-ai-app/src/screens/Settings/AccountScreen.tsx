@@ -49,10 +49,21 @@ interface BindingValidationResult {
   unread_total?: number;
 }
 
+interface GatewayStatus {
+  enabled?: boolean;
+  connected: boolean;
+  live_active: boolean;
+  live_mode: string;
+  last_error?: string | null;
+  last_sync_at?: string | null;
+  last_signal_at?: string | null;
+}
+
 export default function AccountScreen() {
   const { apiBaseUrl, username, resetConnection } = useSession();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [binding, setBinding] = useState<BindingState | null>(null);
+  const [gatewayStatus, setGatewayStatus] = useState<GatewayStatus | null>(null);
   const [xianyuId, setXianyuId] = useState('');
   const [nickname, setNickname] = useState('');
   const [cookie, setCookie] = useState('');
@@ -60,6 +71,8 @@ export default function AccountScreen() {
   const [checking, setChecking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [connectingGateway, setConnectingGateway] = useState(false);
+  const [togglingLive, setTogglingLive] = useState(false);
 
   useEffect(() => {
     loadData();
@@ -68,12 +81,14 @@ export default function AccountScreen() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [profileData, bindingData] = await Promise.all([
+      const [profileData, bindingData, bindingStatus] = await Promise.all([
         client.get<UserProfile>('/auth/profile'),
         client.get<BindingState>('/accounts/binding'),
+        client.get<{ gateway: GatewayStatus }>('/accounts/binding/status'),
       ]);
       setProfile(profileData);
       setBinding(bindingData);
+      setGatewayStatus(bindingStatus.gateway ?? null);
       if (bindingData.account) {
         setXianyuId(bindingData.account.xianyu_id ?? '');
         setNickname(bindingData.account.nickname ?? '');
@@ -151,6 +166,7 @@ export default function AccountScreen() {
       setBinding(result);
       applyResolvedProfile(result.validation);
       setCookie('');
+      await loadData();
       Alert.alert('保存成功', result.message ?? '闲鱼账号绑定已保存');
     } catch (error: any) {
       Alert.alert('保存失败', error?.response?.data?.detail ?? '请稍后重试');
@@ -184,6 +200,37 @@ export default function AccountScreen() {
     }
   };
 
+  const handleConnectGateway = async () => {
+    setConnectingGateway(true);
+    try {
+      const result = await client.post<{ message: string; status: GatewayStatus }>('/accounts/binding/connect', {
+        auto_start_live: true,
+      });
+      setGatewayStatus(result.status);
+      await loadData();
+      Alert.alert('连接成功', result.message ?? '闲鱼实时通道已连接');
+    } catch (error: any) {
+      Alert.alert('连接失败', error?.response?.data?.detail ?? '请稍后重试');
+    } finally {
+      setConnectingGateway(false);
+    }
+  };
+
+  const handleToggleLive = async (nextActive: boolean) => {
+    setTogglingLive(true);
+    try {
+      const result = await client.post<{ message: string; status: GatewayStatus }>(
+        nextActive ? '/accounts/binding/live/start' : '/accounts/binding/live/stop'
+      );
+      setGatewayStatus(result.status);
+      Alert.alert(nextActive ? '实时同步已启动' : '实时同步已停止', result.message);
+    } catch (error: any) {
+      Alert.alert('操作失败', error?.response?.data?.detail ?? '请稍后重试');
+    } finally {
+      setTogglingLive(false);
+    }
+  };
+
   const handleResetConnection = () => {
     Alert.alert('切换服务器', '这会退出当前商家账号，并回到服务器配置页。', [
       { text: '取消', style: 'cancel' },
@@ -202,6 +249,9 @@ export default function AccountScreen() {
   const account = binding?.account;
   const bindingStatus = account?.status ?? 'unbound';
   const cookieSummary = account?.cookie_summary;
+  const liveActive = Boolean(gatewayStatus?.live_active);
+  const gatewayConnected = Boolean(gatewayStatus?.connected);
+  const gatewayEnabled = gatewayStatus?.enabled !== false;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -309,6 +359,53 @@ export default function AccountScreen() {
           ) : (
             <Text style={styles.helperText}>还没有绑定闲鱼账号。</Text>
           )}
+        </Card.Content>
+      </Card>
+
+      <Card style={styles.card}>
+        <Card.Content>
+          <Text style={styles.sectionTitle}>实时通道状态</Text>
+          <Divider style={styles.divider} />
+          <View style={styles.badges}>
+            <Chip style={gatewayConnected ? styles.activeChip : styles.warnChip}>
+              {gatewayConnected ? '实时通道已连接' : gatewayEnabled ? '实时通道未连接' : '网关未启用'}
+            </Chip>
+            <Chip style={liveActive ? styles.activeChip : styles.statusChip}>
+              {liveActive ? '实时同步进行中' : '实时同步未启动'}
+            </Chip>
+          </View>
+          <Text style={styles.item}>运行模式：{gatewayStatus?.live_mode ?? 'idle'}</Text>
+          <Text style={styles.item}>
+            最近同步：{gatewayStatus?.last_sync_at ? new Date(gatewayStatus.last_sync_at).toLocaleString() : '暂无'}
+          </Text>
+          <Text style={styles.item}>
+            最近信号：{gatewayStatus?.last_signal_at ? new Date(gatewayStatus.last_signal_at).toLocaleString() : '暂无'}
+          </Text>
+          {gatewayStatus?.last_error ? (
+            <Text style={[styles.item, styles.warnText]}>异常：{gatewayStatus.last_error}</Text>
+          ) : (
+            <Text style={styles.helperText}>登录态有效时，实时通道会持续同步最近会话并支持真实发送。</Text>
+          )}
+          <View style={styles.actionRow}>
+            <Button
+              mode="outlined"
+              onPress={handleConnectGateway}
+              loading={connectingGateway}
+              disabled={!account}
+              style={styles.actionButton}
+            >
+              连接实时通道
+            </Button>
+            <Button
+              mode="contained"
+              onPress={() => handleToggleLive(!liveActive)}
+              loading={togglingLive}
+              disabled={!account || !gatewayConnected}
+              style={styles.actionButton}
+            >
+              {liveActive ? '停止实时同步' : '启动实时同步'}
+            </Button>
+          </View>
         </Card.Content>
       </Card>
     </ScrollView>

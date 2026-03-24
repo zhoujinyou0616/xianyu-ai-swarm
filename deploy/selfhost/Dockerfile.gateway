@@ -1,0 +1,15 @@
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+WORKDIR /app
+
+COPY requirements.deploy.txt /tmp/requirements.deploy.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.deploy.txt
+
+COPY . /app
+
+EXPOSE 13003
+
+CMD ["uvicorn", "services.xianyu_gateway.app:app", "--host", "0.0.0.0", "--port", "13003"]

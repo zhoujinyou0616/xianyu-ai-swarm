@@ -19,6 +19,9 @@ SECRET_PATH = Path(os.getenv("XIANYU_SECRET_FILE", str(DATA_DIR / ".secret_key")
 
 JWT_EXPIRE_SECONDS = int(os.getenv("XIANYU_JWT_EXPIRE_SECONDS", str(7 * 24 * 3600)))
 REQUIRE_AUTH = os.getenv("XIANYU_REQUIRE_AUTH", "true").lower() in {"1", "true", "yes", "on"}
+GATEWAY_URL = os.getenv("XIANYU_GATEWAY_URL", "").strip()
+GATEWAY_TOKEN = os.getenv("XIANYU_GATEWAY_TOKEN", "").strip()
+GATEWAY_TIMEOUT_SECONDS = float(os.getenv("XIANYU_GATEWAY_TIMEOUT_SECONDS", "12"))
 
 BOOTSTRAP_ADMIN_USERNAME = os.getenv("XIANYU_BOOTSTRAP_ADMIN_USERNAME", "").strip()
 BOOTSTRAP_ADMIN_PASSWORD = os.getenv("XIANYU_BOOTSTRAP_ADMIN_PASSWORD", "").strip()

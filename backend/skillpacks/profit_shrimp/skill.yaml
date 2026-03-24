@@ -1,0 +1,14 @@
+id: profit-shrimp
+name: 赚钱的虾
+version: 0.1.0
+description: >
+  面向闲鱼商家的成交策略包。包含接客、讲价、售后转人工、经营指挥和浏览器代操作 SOP。
+playbooks:
+  reply: reply-playbook.md
+  copilot: copilot-playbook.md
+  browser: browser-sop.md
+modes:
+  - 接客虾
+  - 讲价虾
+  - 售后虾
+  - 巡店虾

@@ -15,4 +15,5 @@ docker compose --env-file .env.selfhost -f docker-compose.mobile-selfhost.yml up
 
 echo "手机端自托管服务已启动："
 echo "API: http://<server-ip>:13000"
+echo "Gateway: 内部服务 xianyu-gateway:13003（不需要对公网开放）"
 echo "请在 Android App 登录页填写该地址。"
