@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 from pathlib import Path
 from typing import List
 
@@ -14,10 +15,10 @@ CONFIG_PATH = Path(
 TEMPLATE_PATH = Path(
     os.getenv("XIANYU_TEMPLATE_PATH", str(DATA_DIR / "message_templates.json"))
 ).expanduser()
+SECRET_PATH = Path(os.getenv("XIANYU_SECRET_FILE", str(DATA_DIR / ".secret_key"))).expanduser()
 
-JWT_SECRET_KEY = os.getenv("XIANYU_SECRET_KEY", "xianyu-ai-secret-key-2026")
 JWT_EXPIRE_SECONDS = int(os.getenv("XIANYU_JWT_EXPIRE_SECONDS", str(7 * 24 * 3600)))
-REQUIRE_AUTH = os.getenv("XIANYU_REQUIRE_AUTH", "false").lower() in {"1", "true", "yes", "on"}
+REQUIRE_AUTH = os.getenv("XIANYU_REQUIRE_AUTH", "true").lower() in {"1", "true", "yes", "on"}
 
 BOOTSTRAP_ADMIN_USERNAME = os.getenv("XIANYU_BOOTSTRAP_ADMIN_USERNAME", "").strip()
 BOOTSTRAP_ADMIN_PASSWORD = os.getenv("XIANYU_BOOTSTRAP_ADMIN_PASSWORD", "").strip()
@@ -28,6 +29,24 @@ def ensure_data_dirs() -> None:
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     TEMPLATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SECRET_PATH.parent.mkdir(parents=True, exist_ok=True)
+
+
+def _load_secret_key() -> str:
+    env_secret = os.getenv("XIANYU_SECRET_KEY", "").strip()
+    if env_secret:
+        return env_secret
+
+    ensure_data_dirs()
+    if SECRET_PATH.exists():
+        return SECRET_PATH.read_text(encoding="utf-8").strip()
+
+    generated = secrets.token_urlsafe(48)
+    SECRET_PATH.write_text(generated, encoding="utf-8")
+    return generated
+
+
+JWT_SECRET_KEY = _load_secret_key()
 
 
 def parse_cors_origins() -> List[str]:
@@ -35,4 +54,3 @@ def parse_cors_origins() -> List[str]:
     if not raw or raw == "*":
         return ["*"]
     return [item.strip() for item in raw.split(",") if item.strip()]
-

@@ -5,12 +5,12 @@ const AUTH_TOKEN_KEY = 'xianyu:selfhost:authToken';
 const USERNAME_KEY = 'xianyu:selfhost:username';
 
 export const DEFAULT_API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:13000/api/v1';
+  process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
 export function normalizeApiBaseUrl(input: string): string {
   const trimmed = input.trim().replace(/\/+$/, '');
   if (!trimmed) {
-    return DEFAULT_API_BASE_URL;
+    return '';
   }
 
   if (/\/api\/v1$/i.test(trimmed)) {

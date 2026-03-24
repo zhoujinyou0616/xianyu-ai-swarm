@@ -37,7 +37,7 @@
     },
     "extra": {
       "appVariant": "merchant",
-      "defaultApiBaseUrl": "http://localhost:13000/api/v1"
+      "defaultApiBaseUrl": ""
     }
   }
 }

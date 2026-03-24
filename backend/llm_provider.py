@@ -1,7 +1,7 @@
 """OpenAI-compatible LLM provider integration for domestic models."""
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from openai import AsyncOpenAI
 
@@ -66,6 +66,11 @@ async def generate_customer_reply(
         "casual": "简洁、直接、回复快",
     }
 
+    style_examples = ai_config.get("seller_style_examples", [])
+    style_examples_text = ""
+    if isinstance(style_examples, list) and style_examples:
+        style_examples_text = "\n".join(f"- {item}" for item in style_examples[:3])
+
     system_prompt = f"""
 你是闲鱼二手交易商家的客服助手。你的任务是生成一条可以直接发给客户的中文回复。
 
@@ -77,7 +82,10 @@ async def generate_customer_reply(
 5. 如涉及发货，可以参考：{ai_config.get("shipping_commitment", "")}
 6. 如涉及售后、验货、正品，可以参考：{ai_config.get("service_commitment", "")}
 7. 回复末尾自然带上商家落款：{ai_config.get("seller_signature", "")}
-8. 不要输出 JSON，不要解释，只输出最终回复文案
+8. 卖家个人风格总结：{ai_config.get("seller_style_summary", "")}
+9. 尽量模仿这些示例回复的节奏和用词：
+{style_examples_text or "- 暂无示例，保持自然成交口吻"}
+10. 不要输出 JSON，不要解释，只输出最终回复文案
 """.strip()
 
     user_prompt = f"""
@@ -113,3 +121,59 @@ async def generate_customer_reply(
         "label": settings["label"],
     }
 
+
+async def run_copilot_command(
+    *,
+    command: str,
+    ai_config: Dict[str, Any],
+    facts: List[str],
+    goal: str,
+) -> Optional[Dict[str, Any]]:
+    settings = resolve_provider_settings(ai_config)
+    if not settings:
+        return None
+
+    facts_text = "\n".join(f"- {item}" for item in facts[:20]) or "- 暂无事实数据"
+    system_prompt = """
+你是闲鱼商家的经营 Copilot。你的任务是根据给定事实，生成一个简洁、能执行的中文答复。
+
+要求：
+1. 先给一句判断，再给 3 到 5 条可执行建议
+2. 所有结论必须基于提供的事实，不要虚构平台数据
+3. 语言要像商家经营助手，不要写成长报告
+4. 如果用户是要求生成话术，就直接给可复制的话术
+5. 不输出 JSON
+""".strip()
+
+    user_prompt = f"""
+用户指令：
+{command}
+
+任务目标：
+{goal}
+
+可用事实：
+{facts_text}
+""".strip()
+
+    client = AsyncOpenAI(api_key=settings["api_key"], base_url=settings["base_url"])
+    response = await client.chat.completions.create(
+        model=settings["model_id"],
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        temperature=min(float(ai_config.get("temperature", 0.7)), 0.9),
+        max_tokens=min(int(ai_config.get("max_tokens", 500)), 900),
+    )
+    content = response.choices[0].message.content if response.choices else ""
+    text = (content or "").strip()
+    if not text:
+        return None
+
+    return {
+        "reply": text,
+        "provider": settings["provider"],
+        "model_id": settings["model_id"],
+        "label": settings["label"],
+    }

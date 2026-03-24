@@ -36,6 +36,7 @@ export default function SettingsScreen() {
     {
       title: '商家助手',
       items: [
+        ['商家指挥台', '一句话分析经营重点、生成话术', 'message-processing-outline', 'Copilot'],
         ['AI 配置', '自动回复、行业预设、转人工规则', 'robot', 'AIConfig'],
         ['通知配置', '消息提醒、免打扰时段', 'bell-outline', 'NotificationConfig'],
         ['消息模板', '欢迎语、议价回复、发货催付', 'message-text-outline', 'MessageTemplates'],

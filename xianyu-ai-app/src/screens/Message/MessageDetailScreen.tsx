@@ -249,6 +249,19 @@ export default function MessageDetailScreen() {
             )}
             <Text style={styles.recommendLabel}>推荐回复</Text>
             <Text style={styles.aiText}>{assistantSuggestion.suggested_reply}</Text>
+            {assistantSuggestion.workflow_trace && assistantSuggestion.workflow_trace.length > 0 && (
+              <View style={styles.workflowBox}>
+                <Text style={styles.workflowTitle}>多 Agent 处理轨迹</Text>
+                {assistantSuggestion.workflow_trace.map((item) => (
+                  <View key={`${item.step}-${item.timestamp}`} style={styles.workflowRow}>
+                    <Chip compact style={styles.workflowChip}>
+                      {item.step}
+                    </Chip>
+                    <Text style={styles.workflowText}>{item.summary}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
             <View style={styles.aiActions}>
               <Button
                 mode="contained"
@@ -376,6 +389,18 @@ const styles = StyleSheet.create({
   manualReviewHint: { fontSize: 12, color: '#8A6D3B', lineHeight: 18 },
   recommendLabel: { fontSize: 14, fontWeight: '700', color: xianyuColors.text, marginTop: 8, marginBottom: 8 },
   aiText: { fontSize: 14, color: xianyuColors.text, lineHeight: 22 },
+  workflowBox: {
+    marginTop: 12,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: '#FFF8EA',
+    borderWidth: 1,
+    borderColor: '#F4D9A6',
+  },
+  workflowTitle: { fontSize: 13, fontWeight: '800', color: xianyuColors.text, marginBottom: 8 },
+  workflowRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
+  workflowChip: { backgroundColor: '#FFE7B0' },
+  workflowText: { flex: 1, fontSize: 12, color: xianyuColors.textMuted, lineHeight: 18 },
   aiActions: { flexDirection: 'row', gap: 12, marginTop: 16 },
   aiButton: { backgroundColor: '#FF6B35' },
   tagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },

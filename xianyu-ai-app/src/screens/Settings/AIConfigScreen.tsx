@@ -23,6 +23,8 @@ interface AIConfig {
   max_tokens: number;
   context_rounds: number;
   seller_signature: string;
+  seller_style_summary: string;
+  seller_style_examples: string[];
   shipping_commitment: string;
   service_commitment: string;
   manual_review_refund: boolean;
@@ -70,6 +72,11 @@ export default function AIConfigScreen() {
     max_tokens: 500,
     context_rounds: 5,
     seller_signature: '闲鱼卖家',
+    seller_style_summary: '回复直接、可信、有成交感，不装专家，不说空话。',
+    seller_style_examples: [
+      '亲，这台成色不错，功能都正常，诚心要的话我帮你再看看空间。',
+      '可以验货，没问题再收，放心拍就行。',
+    ],
     shipping_commitment: '24 小时内发货',
     service_commitment: '支持验货，默认包邮',
     manual_review_refund: true,
@@ -98,6 +105,9 @@ export default function AIConfigScreen() {
             : current.max_discount,
         response_delay:
           typeof data.response_delay === 'number' ? data.response_delay : current.response_delay,
+        seller_style_examples: Array.isArray(data.seller_style_examples)
+          ? data.seller_style_examples
+          : current.seller_style_examples,
       }));
     } catch (error) {
       console.error('加载 AI 配置失败', error);
@@ -109,6 +119,7 @@ export default function AIConfigScreen() {
     try {
       await client.put('/config/ai', {
         ...config,
+        seller_style_examples: config.seller_style_examples.filter((item) => item.trim()),
         max_discount: config.max_discount > 1 ? config.max_discount / 100 : config.max_discount,
       });
       if (pendingNegotiationPreset) {
@@ -255,6 +266,43 @@ export default function AIConfigScreen() {
           />
           <Text style={styles.helperText}>
             AI 在回复发货、正品、验货、售后等问题时会自动带上这些信息。
+          </Text>
+        </Card.Content>
+      </Card>
+
+      <Card style={styles.card}>
+        <Card.Content>
+          <Text style={styles.sectionTitle}>卖家风格记忆</Text>
+          <Divider style={styles.divider} />
+          <TextInput
+            mode="outlined"
+            label="风格总结"
+            value={config.seller_style_summary}
+            onChangeText={(value) =>
+              setConfig((current) => ({ ...current, seller_style_summary: value }))
+            }
+            multiline
+            style={styles.input}
+          />
+          <TextInput
+            mode="outlined"
+            label="示例回复（每行一条）"
+            value={config.seller_style_examples.join('\n')}
+            onChangeText={(value) =>
+              setConfig((current) => ({
+                ...current,
+                seller_style_examples: value
+                  .split('\n')
+                  .map((item) => item.trim())
+                  .filter(Boolean),
+              }))
+            }
+            multiline
+            numberOfLines={4}
+            style={styles.input}
+          />
+          <Text style={styles.helperText}>
+            商家可以把自己常用的话术写进去，系统会在 AI 回复和商家 Copilot 中尽量模仿这种节奏。
           </Text>
         </Card.Content>
       </Card>

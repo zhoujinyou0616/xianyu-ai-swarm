@@ -31,6 +31,10 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
   const normalizedApiBaseUrl = useMemo(() => normalizeApiBaseUrl(serverUrl), [serverUrl]);
 
   const handleHealthCheck = async () => {
+    if (!serverUrl.trim()) {
+      Alert.alert('缺少服务器地址', '请先填写商家服务器地址，推荐使用 https://域名:13000');
+      return;
+    }
     setChecking(true);
     try {
       const { data } = await axios.get(deriveHealthUrl(normalizedApiBaseUrl), {
@@ -45,6 +49,10 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
   };
 
   const handleSubmit = async () => {
+    if (!serverUrl.trim()) {
+      Alert.alert('缺少服务器地址', '请先填写商家服务器地址');
+      return;
+    }
     if (!username.trim() || !password.trim()) {
       Alert.alert('信息不完整', '请填写账号和密码');
       return;
@@ -115,7 +123,7 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
             autoCorrect={false}
             style={styles.input}
           />
-          <Text style={styles.helperText}>支持填写 `http://服务器IP:13000` 或完整 `.../api/v1` 地址。</Text>
+          <Text style={styles.helperText}>支持填写 `https://域名:13000`，也兼容完整 `.../api/v1` 地址。</Text>
           <Button mode="outlined" onPress={handleHealthCheck} loading={checking}>
             测试服务器连通性
           </Button>
@@ -193,4 +201,3 @@ const styles = StyleSheet.create({
   primaryButton: { marginTop: 8, borderRadius: 14, backgroundColor: xianyuColors.primaryDeep },
   segment: { marginBottom: 16 },
 });
-

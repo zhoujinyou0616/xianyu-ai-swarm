@@ -20,6 +20,7 @@ from backend.api.routes import (
     account,
     auth,
     config,
+    copilot,
     customer,
     marketing,
     message,
@@ -28,6 +29,7 @@ from backend.api.routes import (
     shipping,
     stats,
     template,
+    workflow,
 )
 
 # 导入 WebSocket
@@ -90,6 +92,8 @@ app.include_router(customer.router, prefix="/api/v1/customers", tags=["客户"])
 app.include_router(stats.router, prefix="/api/v1/stats", tags=["统计"])
 app.include_router(config.router, prefix="/api/v1/config", tags=["配置"])
 app.include_router(template.router, prefix="/api/v1/templates", tags=["模板"])
+app.include_router(copilot.router, prefix="/api/v1/copilot", tags=["商家 Copilot"])
+app.include_router(workflow.router, prefix="/api/v1/workflows", tags=["工作流"])
 
 # 新增路由
 app.include_router(shipping.router, prefix="/api/v1/shipping", tags=["发货"])

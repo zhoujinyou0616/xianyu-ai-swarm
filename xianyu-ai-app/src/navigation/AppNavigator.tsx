@@ -18,6 +18,7 @@ import AccountScreen from '../screens/Settings/AccountScreen';
 import HelpScreen from '../screens/Settings/HelpScreen';
 import AboutScreen from '../screens/Settings/AboutScreen';
 import StatsScreen from '../screens/Stats/StatsScreen';
+import CopilotScreen from '../screens/Copilot/CopilotScreen';
 import { MarketingScreen } from '../screens/MarketingScreen';
 import { ProcurementScreen } from '../screens/ProcurementScreen';
 import { ShippingScreen } from '../screens/ShippingScreen';
@@ -69,6 +70,7 @@ const MyStackNavigator = () => (
   <MyStack.Navigator screenOptions={stackScreenOptions}>
     <MyStack.Screen name="MyHome" component={SettingsScreen} options={{ title: '我的' }} />
     <MyStack.Screen name="AIConfig" component={AIConfigScreen} options={{ title: 'AI 配置' }} />
+    <MyStack.Screen name="Copilot" component={CopilotScreen} options={{ title: '商家指挥台' }} />
     <MyStack.Screen name="NotificationConfig" component={NotificationConfigScreen} options={{ title: '通知设置' }} />
     <MyStack.Screen name="MessageTemplates" component={MessageTemplateScreen} options={{ title: '消息模板' }} />
     <MyStack.Screen name="NegotiationStrategy" component={NegotiationStrategyScreen} options={{ title: '议价策略' }} />

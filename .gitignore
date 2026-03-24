@@ -22,6 +22,7 @@ data/*.db
 data/*.db-shm
 data/*.db-wal
 data/*.json
+data/.secret_key
 data/chroma/
 data/redis/
 backend/data/
@@ -40,6 +41,7 @@ xianyu-ai-app/.expo/
 xianyu-ai-app/dist/
 xianyu-ai-app/dist-deploy/
 xianyu-ai-app/dist-selfhost-check/
+xianyu-ai-app/dist-selfhost-check-2/
 xianyu-ai-app/web-build/
 xianyu-web/node_modules/
 xianyu-web/dist/

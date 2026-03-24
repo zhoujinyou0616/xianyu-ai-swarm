@@ -32,6 +32,11 @@ DEFAULT_STATE: Dict[str, Dict[str, Any]] = {
         "max_tokens": 500,
         "context_rounds": 5,
         "seller_signature": "闲鱼卖家",
+        "seller_style_summary": "回复直接、可信、有成交感，不装专家，不说空话。",
+        "seller_style_examples": [
+            "亲，这台成色不错，功能都正常，诚心要的话我帮你再看看空间。",
+            "可以验货，没问题再收，放心拍就行。",
+        ],
         "shipping_commitment": "24 小时内发货",
         "service_commitment": "支持验货，默认包邮",
         "manual_review_refund": True,
@@ -79,6 +84,8 @@ class AIConfigUpdate(BaseModel):
     max_tokens: Optional[int] = None
     context_rounds: Optional[int] = None
     seller_signature: Optional[str] = None
+    seller_style_summary: Optional[str] = None
+    seller_style_examples: Optional[list[str]] = None
     shipping_commitment: Optional[str] = None
     service_commitment: Optional[str] = None
     manual_review_refund: Optional[bool] = None
@@ -173,6 +180,14 @@ def _normalize_ai_state(raw: Dict[str, Any]) -> Dict[str, Any]:
     ai["max_tokens"] = int(ai.get("max_tokens", 500))
     ai["context_rounds"] = int(ai.get("context_rounds", 5))
     ai["seller_signature"] = str(ai.get("seller_signature", "闲鱼卖家"))
+    ai["seller_style_summary"] = str(
+        ai.get("seller_style_summary", "回复直接、可信、有成交感，不装专家，不说空话。")
+    )
+    raw_examples = ai.get("seller_style_examples", [])
+    if isinstance(raw_examples, list):
+        ai["seller_style_examples"] = [str(item).strip() for item in raw_examples if str(item).strip()]
+    else:
+        ai["seller_style_examples"] = []
     ai["shipping_commitment"] = str(ai.get("shipping_commitment", "24 小时内发货"))
     ai["service_commitment"] = str(ai.get("service_commitment", "支持验货，默认包邮"))
     ai["manual_review_refund"] = bool(ai.get("manual_review_refund", True))
@@ -232,6 +247,8 @@ def _expand_legacy_ai_response(ai: Dict[str, Any]) -> Dict[str, Any]:
         "max_tokens": ai["max_tokens"],
         "context_rounds": ai["context_rounds"],
         "seller_signature": ai["seller_signature"],
+        "seller_style_summary": ai["seller_style_summary"],
+        "seller_style_examples": ai["seller_style_examples"],
         "shipping_commitment": ai["shipping_commitment"],
         "service_commitment": ai["service_commitment"],
         "manual_review_refund": ai["manual_review_refund"],

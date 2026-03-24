@@ -30,6 +30,15 @@ export interface AssistantSuggestion {
   template_id?: string | null;
   manual_review_reason?: string | null;
   manual_review_label?: string | null;
+  workflow_run_id?: string | null;
+  workflow_status?: string | null;
+  workflow_trace?: Array<{
+    step: string;
+    status: string;
+    summary: string;
+    timestamp: string;
+    payload?: Record<string, unknown> | null;
+  }>;
   customer?: {
     name?: string;
     level?: string;
@@ -48,6 +57,7 @@ export interface AutoReplyResult {
   manual_review_label?: string | null;
   assistant?: AssistantSuggestion;
   reply?: Message;
+  workflow_run_id?: string;
 }
 
 export const messageApi = {
