@@ -27,6 +27,80 @@ def clear_browser_agent_tables():
 
 
 @pytest.mark.asyncio
+async def test_agent_sync_without_message_id_is_deduplicated_by_fallback_signature():
+    clear_browser_agent_tables()
+    transport = httpx.ASGITransport(app=app)
+
+    payload = {
+        "login_profile": {"user_id": "merchant_1", "main_user_id": "merchant_1"},
+        "web_profile": {"display_name": "店主", "display_nick": "店主"},
+        "sessions": [
+            {
+                "session": {
+                    "sessionId": "session_dedupe",
+                    "version": 1,
+                    "sessionType": 1,
+                    "ownerInfo": {"userId": "merchant_1", "nick": "店主", "fishNick": "店主"},
+                    "userInfo": {"userId": "buyer_dedupe", "nick": "王五", "fishNick": "王五"},
+                },
+                "message": {"summary": {"unread": 1, "summary": "在吗"}},
+            }
+        ],
+        "messages_by_session": {
+            "session_dedupe": [
+                {
+                    "message": {
+                        "sender": {"uid": "buyer_dedupe"},
+                        "content": {"text": "在吗", "contentType": 1},
+                        "createAt": 1710000002000,
+                    }
+                }
+            ]
+        },
+        "current_url": "https://www.goofish.com/im",
+        "page_title": "聊天_闲鱼",
+        "login_state": "logged_in",
+    }
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        create_response = await client.post(
+            "/api/v1/browser-agents/pairings",
+            headers=auth_headers(),
+            json={"label": "去重设备"},
+        )
+        pair_code = create_response.json()["device"]["pair_code"]
+
+        claim_response = await client.post(
+            "/api/v1/browser-agents/agent/claim",
+            json={"pair_code": pair_code, "platform": "macos", "app_version": "0.1.0"},
+        )
+        agent_token = claim_response.json()["agent_token"]
+        headers = {"X-Agent-Token": agent_token}
+
+        first_sync = await client.post(
+            "/api/v1/browser-agents/agent/sync/messages",
+            headers=headers,
+            json=payload,
+        )
+        second_sync = await client.post(
+            "/api/v1/browser-agents/agent/sync/messages",
+            headers=headers,
+            json=payload,
+        )
+
+        assert first_sync.status_code == 200
+        assert second_sync.status_code == 200
+
+    db = SessionLocal()
+    try:
+        messages = db.query(Message).filter(Message.chat_id == "session_dedupe").all()
+        assert len(messages) == 1
+        assert messages[0].content == "在吗"
+    finally:
+        db.close()
+
+
+@pytest.mark.asyncio
 async def test_pair_claim_and_complete_task_flow():
     clear_browser_agent_tables()
     transport = httpx.ASGITransport(app=app)

@@ -285,6 +285,25 @@ def _extract_message_text(raw_message: Dict[str, Any]) -> str:
     return CONTENT_TYPE_LABELS.get(numeric_type, "[消息]")
 
 
+def _build_fallback_message_id(
+    *,
+    session_id: str,
+    sender_uid: Optional[str],
+    create_time: datetime,
+    content: str,
+) -> str:
+    fingerprint = "|".join(
+        [
+            session_id,
+            sender_uid or "",
+            create_time.isoformat(),
+            content.strip(),
+        ]
+    )
+    digest = hashlib.sha1(fingerprint.encode("utf-8")).hexdigest()[:24]
+    return f"{session_id}:{digest}"
+
+
 def _extract_session_title(session: Dict[str, Any]) -> str:
     title = _pick_first(
         session,
@@ -775,10 +794,6 @@ def _upsert_message(
             ("message", "uuid"),
         ],
     )
-    if message_id is None:
-        message_id = f"{session_id}:{uuid4().hex}"
-    message_id = str(message_id)
-
     sender_uid = _normalize_user_id(
         _pick_first(
             raw_message,
@@ -796,6 +811,14 @@ def _upsert_message(
         _pick_first(raw_message, [("message", "createAt"), ("createAt",), ("sendTime",)])
     )
     content = _extract_message_text(raw_message)
+    if message_id is None:
+        message_id = _build_fallback_message_id(
+            session_id=session_id,
+            sender_uid=sender_uid,
+            create_time=create_time,
+            content=content,
+        )
+    message_id = str(message_id)
 
     record = db.query(DBMessage).filter(DBMessage.id == message_id).first()
     created = False
@@ -871,6 +894,32 @@ def _normalize_session_messages(
             unread_remaining -= 1
             continue
         inbound.sentiment = "read"
+
+
+def _deduplicate_session_messages(db: Session, *, session_id: str) -> None:
+    seen: set[tuple[str, str, str, str]] = set()
+    duplicates: List[str] = []
+    messages = (
+        db.query(DBMessage)
+        .filter(DBMessage.chat_id == session_id)
+        .order_by(DBMessage.created_at.asc(), DBMessage.id.asc())
+        .all()
+    )
+    for message in messages:
+        key = (
+            str(message.direction or ""),
+            str(message.customer_id or ""),
+            str(message.created_at.isoformat() if message.created_at else ""),
+            str(message.content or ""),
+        )
+        if key in seen:
+            duplicates.append(message.id)
+            continue
+        seen.add(key)
+    if duplicates:
+        db.query(DBMessage).filter(DBMessage.id.in_(duplicates)).delete(
+            synchronize_session=False
+        )
 
 
 def _cleanup_placeholder_customers(db: Session) -> None:
@@ -1061,6 +1110,7 @@ def ingest_sync_payload_to_local_db(
             customer=customer,
             session_unread=session_unread,
         )
+        _deduplicate_session_messages(db, session_id=session_id)
 
     for item_id, item_detail in (item_details_by_id or {}).items():
         if _upsert_product_from_item_detail(db, item_id, item_detail):

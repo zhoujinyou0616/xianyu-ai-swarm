@@ -6,7 +6,6 @@ import {
   DEFAULT_API_BASE_URL,
   deriveHealthUrl,
   normalizeApiBaseUrl,
-  persistStoredSession,
 } from '../../lib/selfHostStorage';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 
@@ -115,11 +114,7 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
       });
 
       if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        await persistStoredSession(authPayload);
-        void onAuthenticated(authPayload);
-        window.setTimeout(() => {
-          window.location.reload();
-        }, 80);
+        await onAuthenticated(authPayload);
         return;
       }
 
@@ -162,11 +157,13 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
           <TextInput
             mode="outlined"
             label="服务器地址"
+            placeholder="https://域名:13000"
             value={serverUrl}
             onChangeText={setServerUrl}
             autoCapitalize="none"
             autoCorrect={false}
             style={styles.input}
+            testID="server-url-input"
           />
           <Text style={styles.helperText}>支持填写 `https://域名:13000`，也兼容完整 `.../api/v1` 地址。</Text>
           <Button mode="outlined" onPress={handleHealthCheck} loading={checking}>
@@ -190,26 +187,36 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
           <TextInput
             mode="outlined"
             label="用户名"
+            placeholder="请输入用户名"
             value={username}
             onChangeText={setUsername}
             autoCapitalize="none"
             autoCorrect={false}
             style={styles.input}
+            testID="username-input"
           />
           <TextInput
             mode="outlined"
             label="密码"
+            placeholder="请输入密码"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
             style={styles.input}
+            testID="password-input"
           />
           <Text style={styles.helperText}>
             {mode === 'register'
               ? '仅首次安装或管理员创建新账号时使用。'
               : '登录成功后，App 会自动连接到商家自有服务器。'}
           </Text>
-          <Button mode="contained" onPress={handleSubmit} loading={loading} style={styles.primaryButton}>
+          <Button
+            mode="contained"
+            onPress={handleSubmit}
+            loading={loading}
+            style={styles.primaryButton}
+            testID="login-submit-button"
+          >
             {mode === 'register' ? '初始化并登录' : '登录商家后台'}
           </Button>
           {feedback ? (

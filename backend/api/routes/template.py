@@ -8,7 +8,7 @@ from threading import Lock
 from typing import Any, Dict, List, Optional
 from uuid import uuid4
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 
 from backend.settings import TEMPLATE_PATH, ensure_data_dirs
@@ -148,9 +148,25 @@ async def list_templates(
 
 
 @router.post("", status_code=201)
-async def create_template(payload: TemplateCreate):
+async def create_template(payload: TemplateCreate, response: Response):
     with STORE_LOCK:
         templates = _load_templates()
+        existing = next(
+            (
+                item
+                for item in templates
+                if item.get("name") == payload.name
+                and item.get("scene", "通用") == (payload.scene or "通用")
+                and item.get("content") == payload.content
+            ),
+            None,
+        )
+        if existing:
+            response.status_code = 200
+            return {
+                "template": existing,
+                "message": "模板已存在，已返回现有模板",
+            }
         template_id = uuid4().hex[:12]
         now = datetime.utcnow().isoformat()
         record = {
