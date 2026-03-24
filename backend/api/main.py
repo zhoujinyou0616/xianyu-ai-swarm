@@ -19,6 +19,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.api.routes import (
     account,
     auth,
+    browser_agent,
     config,
     copilot,
     customer,
@@ -72,7 +73,12 @@ async def auth_middleware(request, call_next):
         "/api/v1/auth/register",
         "/",
     )
-    if path in public_prefixes or path.startswith("/docs/") or path.startswith("/redoc/"):
+    if (
+        path in public_prefixes
+        or path.startswith("/docs/")
+        or path.startswith("/redoc/")
+        or path.startswith("/api/v1/browser-agents/agent/")
+    ):
         return await call_next(request)
 
     if path.startswith("/api/") or path.startswith("/ws"):
@@ -89,6 +95,7 @@ async def auth_middleware(request, call_next):
 # 注册路由
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["认证"])
 app.include_router(account.router, prefix="/api/v1/accounts", tags=["账号"])
+app.include_router(browser_agent.router, prefix="/api/v1/browser-agents", tags=["浏览器执行器"])
 app.include_router(message.router, prefix="/api/v1/messages", tags=["消息"])
 app.include_router(product.router, prefix="/api/v1/products", tags=["商品"])
 app.include_router(customer.router, prefix="/api/v1/customers", tags=["客户"])

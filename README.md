@@ -78,6 +78,7 @@ yarn dev
 - 设计规范: `docs/design/`
 - HTML 原型: `docs/preview/`
 - 自托管方案: `docs/self-hosted/SELF-HOSTED-DEPLOYMENT.md`
+- 浏览器执行器: `docs/self-hosted/BROWSER_AGENT_EXECUTOR.md`
 - 网关协议: `docs/self-hosted/XIANYU_GATEWAY_PROTOCOL.md`
 - 历史过程文档: `docs/archive/`
 

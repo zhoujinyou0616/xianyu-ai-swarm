@@ -15,6 +15,7 @@ import NotificationConfigScreen from '../screens/Settings/NotificationConfigScre
 import MessageTemplateScreen from '../screens/Settings/MessageTemplateScreen';
 import NegotiationStrategyScreen from '../screens/Settings/NegotiationStrategyScreen';
 import AccountScreen from '../screens/Settings/AccountScreen';
+import BrowserAgentScreen from '../screens/Settings/BrowserAgentScreen';
 import HelpScreen from '../screens/Settings/HelpScreen';
 import AboutScreen from '../screens/Settings/AboutScreen';
 import StatsScreen from '../screens/Stats/StatsScreen';
@@ -79,6 +80,7 @@ const MyStackNavigator = () => (
     <MyStack.Screen name="Procurement" component={ProcurementScreen} options={{ title: '采购管理' }} />
     <MyStack.Screen name="Shipping" component={ShippingScreen} options={{ title: '发货管理' }} />
     <MyStack.Screen name="Account" component={AccountScreen} options={{ title: '账号管理' }} />
+    <MyStack.Screen name="BrowserAgent" component={BrowserAgentScreen} options={{ title: '浏览器执行器' }} />
     <MyStack.Screen name="Help" component={HelpScreen} options={{ title: '使用帮助' }} />
     <MyStack.Screen name="About" component={AboutScreen} options={{ title: '关于我们' }} />
   </MyStack.Navigator>

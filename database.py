@@ -133,6 +133,48 @@ class User(Base):
     last_login = Column(TIMESTAMP)
 
 
+class BrowserAgentDevice(Base):
+    """浏览器执行器设备表"""
+    __tablename__ = 'browser_agent_devices'
+
+    id = Column(String, primary_key=True)
+    label = Column(String)
+    pair_code = Column(String, index=True)
+    pair_code_expires_at = Column(TIMESTAMP, index=True)
+    agent_token_hash = Column(String, unique=True, index=True)
+    status = Column(String, default='pairing', index=True)  # pairing/online/offline/error
+    platform = Column(String)
+    app_version = Column(String)
+    capabilities = Column(JSON, default=dict)
+    account_id = Column(String, index=True)
+    current_url = Column(String)
+    page_title = Column(String)
+    login_state = Column(String, default='unknown')
+    last_error = Column(String)
+    screenshot_path = Column(String)
+    paired_at = Column(TIMESTAMP)
+    last_seen_at = Column(TIMESTAMP, index=True)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class BrowserAgentTask(Base):
+    """浏览器执行器任务表"""
+    __tablename__ = 'browser_agent_tasks'
+
+    id = Column(String, primary_key=True)
+    device_id = Column(String, nullable=False, index=True)
+    task_type = Column(String, nullable=False, index=True)
+    payload = Column(JSON, default=dict)
+    status = Column(String, default='pending', index=True)  # pending/in_progress/completed/failed
+    result = Column(JSON, default=dict)
+    error = Column(String)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow, index=True)
+    claimed_at = Column(TIMESTAMP)
+    completed_at = Column(TIMESTAMP)
+    updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class MarketingCampaign(Base):
     """营销活动表"""
     __tablename__ = 'marketing_campaigns'

@@ -56,6 +56,7 @@ export default function SettingsScreen() {
       title: '账号服务',
       items: [
         ['账号管理', '查看绑定状态和店铺信息', 'account-circle-outline', 'Account'],
+        ['浏览器执行器', '手机控制，电脑浏览器真实执行', 'monitor-dashboard', 'BrowserAgent'],
         ['帮助与反馈', '使用说明、常见问题', 'help-circle-outline', 'Help'],
         ['关于我们', '版本信息与产品介绍', 'information-outline', 'About'],
       ],
