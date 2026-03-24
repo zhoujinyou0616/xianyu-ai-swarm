@@ -91,6 +91,25 @@ class Message(Base):
     created_at = Column(TIMESTAMP, default=datetime.utcnow, index=True)
 
 
+class ConversationAutomationState(Base):
+    """会话级自动化状态表"""
+    __tablename__ = 'conversation_automation_states'
+
+    conversation_id = Column(String, primary_key=True)
+    latest_customer_message_id = Column(String, index=True)
+    latest_customer_message_at = Column(TIMESTAMP, index=True)
+    ai_paused_until = Column(TIMESTAMP, index=True)
+    human_takeover_message_id = Column(String, index=True)
+    human_takeover_at = Column(TIMESTAMP)
+    ai_reply_message_id = Column(String, index=True)
+    ai_reply_at = Column(TIMESTAMP)
+    last_notified_message_id = Column(String, index=True)
+    status = Column(String, default='idle', index=True)  # idle/waiting_human/manual_control/ai_reenabled/ai_replied
+    state_meta = Column("metadata", JSON, default=dict)
+    created_at = Column(TIMESTAMP, default=datetime.utcnow)
+    updated_at = Column(TIMESTAMP, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
 class DecisionLog(Base):
     """决策日志表"""
     __tablename__ = 'decision_logs'

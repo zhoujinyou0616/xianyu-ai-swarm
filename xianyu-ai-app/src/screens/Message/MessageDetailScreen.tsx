@@ -13,7 +13,8 @@ import {
 import { useIsFocused, useRoute } from '@react-navigation/native';
 import { Button, Card, Chip, Divider } from 'react-native-paper';
 import client from '../../api/client';
-import { AssistantSuggestion, LiveStatus, messageApi, Message } from '../../api/message';
+import { AssistantSuggestion, ConversationControl, LiveStatus, messageApi, Message } from '../../api/message';
+import { subscribeConversationNotification } from '../../lib/liveEvents';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
 
 interface MessageTemplate {
@@ -25,6 +26,40 @@ interface MessageTemplate {
 
 interface AIConfig {
   auto_reply?: boolean;
+}
+
+function describeConversationControl(control?: ConversationControl | null) {
+  if (!control) {
+    return null;
+  }
+  if (control.status === 'waiting_human') {
+    const remaining = Math.max(control.wait_remaining_seconds ?? 0, 0);
+    const minutes = Math.floor(remaining / 60);
+    const seconds = remaining % 60;
+    return {
+      title: '人工处理窗口中',
+      body: `当前会话已为人工预留 ${control.window_minutes} 分钟处理时间，AI 将在 ${minutes}分${seconds}秒 后恢复。`,
+    };
+  }
+  if (control.status === 'manual_control') {
+    return {
+      title: '人工已接管',
+      body: '商家已经在当前对话发出人工回复，本轮 AI 不再介入，直到客户再次发来新消息。',
+    };
+  }
+  if (control.status === 'ai_reenabled') {
+    return {
+      title: 'AI 已恢复',
+      body: '人工在窗口期内没有介入，AI 已重新获得当前会话的自动回复权限。',
+    };
+  }
+  if (control.status === 'ai_replied') {
+    return {
+      title: 'AI 已跟进',
+      body: '这轮客户消息已经由 AI 自动处理完成。',
+    };
+  }
+  return null;
 }
 
 export default function MessageDetailScreen() {
@@ -63,6 +98,21 @@ export default function MessageDetailScreen() {
 
     return () => clearInterval(timer);
   }, [conversationId, isFocused]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeConversationNotification((event) => {
+      if (event.chat_id !== conversationId) {
+        return;
+      }
+      loadMessages(conversationId, false, true).catch((error) => {
+        console.error('处理实时会话提醒失败', error);
+      });
+      refreshLiveStatus().catch((error) => {
+        console.error('刷新实时状态失败', error);
+      });
+    });
+    return unsubscribe;
+  }, [conversationId]);
 
   const refreshLiveStatus = async () => {
     try {
@@ -160,7 +210,7 @@ export default function MessageDetailScreen() {
 
   const handleAutoReply = async (
     messageId = latestCustomerMessageId,
-    force = true,
+    force = false,
     silent = false
   ) => {
     if (!messageId || !conversationId) {
@@ -184,6 +234,20 @@ export default function MessageDetailScreen() {
               ? `这条消息命中了“${result.manual_review_label}”规则，建议你手动确认后再回复。`
               : '这条消息命中了转人工规则，建议你手动确认后再回复。'
           );
+        }
+        return;
+      }
+      if (result.status === 'waiting_human') {
+        await loadMessages(conversationId, false, true);
+        if (!silent) {
+          Alert.alert('已切回人工优先', result.message);
+        }
+        return;
+      }
+      if (result.status === 'manual_control') {
+        await loadMessages(conversationId, false, true);
+        if (!silent) {
+          Alert.alert('当前由人工接管', result.message);
         }
         return;
       }
@@ -269,6 +333,17 @@ export default function MessageDetailScreen() {
       {assistantSuggestion && (
         <Card style={styles.aiCard}>
           <Card.Content>
+            {(() => {
+              const controlDescription = describeConversationControl(
+                assistantSuggestion.conversation_control
+              );
+              return controlDescription ? (
+                <View style={styles.manualReviewBox}>
+                  <Text style={styles.manualReviewTitle}>{controlDescription.title}</Text>
+                  <Text style={styles.manualReviewText}>{controlDescription.body}</Text>
+                </View>
+              ) : null;
+            })()}
             <View style={styles.aiHeader}>
               <Text style={styles.aiTitle}>🤖 AI 建议</Text>
               <Chip
@@ -331,13 +406,21 @@ export default function MessageDetailScreen() {
               >
                 {assistantSuggestion.source === 'manual_review' ? '填入人工回复' : '采纳建议'}
               </Button>
-              {assistantSuggestion.source !== 'manual_review' && (
+              {assistantSuggestion.source !== 'manual_review' &&
+                assistantSuggestion.conversation_control?.status !== 'manual_control' && (
                 <Button
                   mode="outlined"
-                  onPress={() => handleAutoReply()}
+                  onPress={() =>
+                    handleAutoReply(
+                      latestCustomerMessageId,
+                      assistantSuggestion.conversation_control?.status === 'waiting_human'
+                    )
+                  }
                   loading={isAutoReplying}
                 >
-                  执行自动回复
+                  {assistantSuggestion.conversation_control?.status === 'waiting_human'
+                    ? '立即让 AI 接管'
+                    : '执行自动回复'}
                 </Button>
               )}
             </View>

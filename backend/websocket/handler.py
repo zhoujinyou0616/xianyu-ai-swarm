@@ -4,7 +4,7 @@ WebSocket 处理器
 """
 
 from fastapi import WebSocket, WebSocketDisconnect
-from typing import Dict, List, Set
+from typing import Dict, List, Optional, Set
 from loguru import logger
 import asyncio
 import json
@@ -213,6 +213,39 @@ class ConnectionManager:
         
         await self.broadcast_to_chat(chat_id, notification)
         logger.info(f"🤖 AI 回复通知: chat_id={chat_id}")
+
+    async def notify_conversation_alert(
+        self,
+        *,
+        chat_id: str,
+        customer_name: str,
+        customer_level: str,
+        unread_count: int,
+        message_id: str,
+        content: str,
+        automation: Optional[dict] = None,
+    ):
+        notification = {
+            "type": "conversation_notification",
+            "chat_id": chat_id,
+            "conversation": {
+                "id": chat_id,
+                "customer_name": customer_name,
+                "customer_level": customer_level,
+                "unread_count": unread_count,
+            },
+            "message": {
+                "id": message_id,
+                "content": content,
+                "sender_type": "customer",
+                "timestamp": datetime.now().isoformat(),
+            },
+            "automation": automation or {},
+        }
+
+        await self.broadcast(notification)
+        await self.broadcast_to_chat(chat_id, notification)
+        logger.info(f"🔔 会话提醒已广播: chat_id={chat_id}")
     
     def get_connection_count(self) -> int:
         """获取连接数"""

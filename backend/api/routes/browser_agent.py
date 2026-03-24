@@ -11,7 +11,10 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from database import BrowserAgentDevice, BrowserAgentTask, SessionLocal
+from backend.api.routes.config import get_current_ai_config
+from backend.conversation_control import get_conversation_control_payload, refresh_conversation_control
+from backend.websocket.handler import manager
+from database import BrowserAgentDevice, BrowserAgentTask, Customer, Message as DBMessage, SessionLocal
 from backend.xianyu.service import ingest_sync_payload_to_local_db
 
 router = APIRouter(tags=["browser-agents"])
@@ -398,6 +401,7 @@ async def sync_agent_messages(
 ):
     device = _require_agent_device(db, x_agent_token)
     now = _utcnow()
+    had_previous_sync = bool((device.capabilities or {}).get("last_sync_summary"))
     summary = ingest_sync_payload_to_local_db(
         db,
         login_profile_payload=payload.login_profile,
@@ -406,6 +410,56 @@ async def sync_agent_messages(
         messages_by_session=payload.messages_by_session,
         item_details_by_id=payload.item_details_by_id,
     )
+    notifications: List[Dict[str, Any]] = []
+    auto_reply_targets: List[DBMessage] = []
+
+    for session_meta in summary.get("sessions", []):
+        conversation_id = str(session_meta.get("session_id") or "")
+        if not conversation_id:
+            continue
+
+        state, transition = refresh_conversation_control(db, conversation_id, now=now)
+        latest_customer = transition.get("latest_customer_message")
+        control_payload = get_conversation_control_payload(db, conversation_id, now=now)
+
+        if (
+            had_previous_sync
+            and latest_customer
+            and transition.get("new_cycle")
+            and state.last_notified_message_id != latest_customer.id
+        ):
+            unread_count = db.query(DBMessage).filter(
+                DBMessage.chat_id == conversation_id,
+                DBMessage.direction == "inbound",
+                DBMessage.sentiment == None,
+            ).count()
+            customer = (
+                db.query(Customer).filter(Customer.id == latest_customer.customer_id).first()
+                if latest_customer.customer_id
+                else None
+            )
+            notifications.append(
+                {
+                    "chat_id": conversation_id,
+                    "customer_name": customer.name if customer and customer.name else session_meta.get("title") or "新客户",
+                    "customer_level": "VIP" if customer and customer.clv_score and customer.clv_score >= 1000 else "新客户",
+                    "unread_count": unread_count,
+                    "message_id": latest_customer.id,
+                    "content": latest_customer.content,
+                    "automation": control_payload,
+                }
+            )
+            state.last_notified_message_id = latest_customer.id
+
+        if (
+            had_previous_sync
+            and latest_customer
+            and transition.get("changed")
+            and state.status == "ai_reenabled"
+            and get_current_ai_config().get("auto_reply")
+        ):
+            auto_reply_targets.append(latest_customer)
+
     device.last_seen_at = now
     device.status = "online"
     if payload.current_url is not None:
@@ -427,6 +481,14 @@ async def sync_agent_messages(
     device.capabilities = capabilities
     db.commit()
     db.refresh(device)
+
+    for notification in notifications:
+        await manager.notify_conversation_alert(**notification)
+
+    for target in auto_reply_targets:
+        from backend.orchestrator.service import get_workflow_service
+        await get_workflow_service().execute_auto_reply(db, target, force=False)
+
     return {
         "message": "浏览器执行器消息同步成功",
         "summary": summary,

@@ -18,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.gateway import ensure_gateway_connected, get_gateway_client, get_gateway_status_for_account
 from database import Account, Customer, Message as DBMessage, SessionLocal
 from backend.api.routes.config import get_current_ai_config
+from backend.conversation_control import get_conversation_control_payload, refresh_conversation_control
 from backend.message_runtime import (
     MANUAL_REVIEW_LABELS,
     build_customer_payload,
@@ -66,6 +67,7 @@ class AssistantResponse(BaseModel):
     workflow_run_id: Optional[str] = None
     workflow_status: Optional[str] = None
     workflow_trace: Optional[List[Dict[str, Any]]] = None
+    conversation_control: Optional[Dict[str, Any]] = None
 
 
 class AutoReplyRequest(BaseModel):
@@ -122,6 +124,7 @@ async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any
     service = get_workflow_service()
     workflow = await service.build_preview(db, msg)
     customer = db.query(Customer).filter(Customer.id == msg.customer_id).first()
+    conversation_control = get_conversation_control_payload(db, msg.chat_id or msg.customer_id or msg.id)
     payload = AssistantResponse(
         customer_type=pick_customer_level(customer),
         negotiation_space=workflow.metadata.get("negotiation_space", "最高 10%"),
@@ -135,6 +138,7 @@ async def _build_assistant_payload(msg: DBMessage, db: Session) -> Dict[str, Any
         workflow_run_id=workflow.run_id,
         workflow_status=workflow.status,
         workflow_trace=[item.model_dump(mode="json") for item in workflow.trace],
+        conversation_control=conversation_control,
     )
     return payload.model_dump()
 
@@ -299,11 +303,14 @@ async def send_message(message: SendMessage, db: Session = Depends(get_db)):
         customer_id=customer.id if customer else (latest_msg.customer_id if latest_msg else message.conversation_id),
         direction="outbound",
         content=message.content,
+        intent="human_manual_reply",
         created_at=datetime.utcnow()
     )
     db.add(new_msg)
     db.commit()
     db.refresh(new_msg)
+    refresh_conversation_control(db, message.conversation_id)
+    db.commit()
     
     return {
         "message_id": new_msg.id,
@@ -357,11 +364,14 @@ async def send_real_message(message: SendMessage, db: Session = Depends(get_db))
         customer_id=customer.id if customer else (latest_msg.customer_id if latest_msg else message.conversation_id),
         direction="outbound",
         content=message.content,
+        intent="human_manual_reply",
         created_at=datetime.utcnow()
     )
     db.add(new_msg)
     db.commit()
     db.refresh(new_msg)
+    refresh_conversation_control(db, message.conversation_id)
+    db.commit()
 
     return {
         "message_id": new_msg.id,
@@ -436,6 +446,25 @@ async def auto_reply_message(
             "manual_review_reason": workflow.manual_review_reason,
             "manual_review_label": workflow.manual_review_label,
             "workflow_run_id": workflow.run_id,
+            "conversation_control": workflow.metadata.get("conversation_control"),
+        }
+    if workflow.status == "waiting_human":
+        return {
+            "status": "waiting_human",
+            "message": "当前对话已进入人工处理窗口，5 分钟内 AI 不会介入",
+            "auto_reply_enabled": bool(ai_config.get("auto_reply")),
+            "assistant": workflow.action,
+            "workflow_run_id": workflow.run_id,
+            "conversation_control": workflow.metadata.get("conversation_control"),
+        }
+    if workflow.status == "manual_control":
+        return {
+            "status": "manual_control",
+            "message": "人工已在当前对话介入，本轮 AI 已停止接管",
+            "auto_reply_enabled": bool(ai_config.get("auto_reply")),
+            "assistant": workflow.action,
+            "workflow_run_id": workflow.run_id,
+            "conversation_control": workflow.metadata.get("conversation_control"),
         }
     if workflow.status == "already_sent":
         return {
@@ -444,6 +473,7 @@ async def auto_reply_message(
             "auto_reply_enabled": bool(ai_config.get("auto_reply")),
             "reply": workflow.metadata.get("reply"),
             "workflow_run_id": workflow.run_id,
+            "conversation_control": workflow.metadata.get("conversation_control"),
         }
 
     return {
@@ -453,6 +483,7 @@ async def auto_reply_message(
         "assistant": workflow.action,
         "reply": workflow.metadata.get("reply"),
         "workflow_run_id": workflow.run_id,
+        "conversation_control": workflow.metadata.get("conversation_control"),
     }
 
 

@@ -47,10 +47,24 @@ export interface AssistantSuggestion {
     region?: string;
     spending_power?: string;
   };
+  conversation_control?: ConversationControl | null;
+}
+
+export interface ConversationControl {
+  status: 'idle' | 'waiting_human' | 'manual_control' | 'ai_reenabled' | 'ai_replied';
+  window_minutes: number;
+  latest_customer_message_id?: string | null;
+  latest_customer_message_at?: string | null;
+  ai_paused_until?: string | null;
+  wait_remaining_seconds?: number | null;
+  human_takeover_message_id?: string | null;
+  human_takeover_at?: string | null;
+  ai_reply_message_id?: string | null;
+  ai_reply_at?: string | null;
 }
 
 export interface AutoReplyResult {
-  status: 'sent' | 'disabled' | 'already_sent' | 'manual_review';
+  status: 'sent' | 'disabled' | 'already_sent' | 'manual_review' | 'waiting_human' | 'manual_control';
   message: string;
   auto_reply_enabled: boolean;
   manual_review_reason?: string | null;
@@ -58,6 +72,7 @@ export interface AutoReplyResult {
   assistant?: AssistantSuggestion;
   reply?: Message;
   workflow_run_id?: string;
+  conversation_control?: ConversationControl | null;
 }
 
 export interface LiveStatus {

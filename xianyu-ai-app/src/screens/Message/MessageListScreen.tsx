@@ -11,6 +11,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { Avatar, Badge, Chip } from 'react-native-paper';
 import { LiveStatus, messageApi } from '../../api/message';
+import { subscribeConversationNotification } from '../../lib/liveEvents';
 import { fetchConversations, setCurrentConversation } from '../../store/messageSlice';
 import { RootState } from '../../store';
 import { xianyuColors, xianyuShadow } from '../../theme/xianyuTheme';
@@ -45,6 +46,16 @@ export default function MessageListScreen() {
     }, 8000);
     return () => clearInterval(timer);
   }, [dispatch, isFocused]);
+
+  useEffect(() => {
+    const unsubscribe = subscribeConversationNotification(() => {
+      dispatch(fetchConversations() as any);
+      refreshLiveStatus().catch((error) => {
+        console.error('刷新实时状态失败', error);
+      });
+    });
+    return unsubscribe;
+  }, [dispatch]);
 
   const summary = useMemo(() => {
     const unread = conversations.reduce((sum, item) => sum + item.unread_count, 0);

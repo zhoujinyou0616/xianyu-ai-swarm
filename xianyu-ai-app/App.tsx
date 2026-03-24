@@ -7,6 +7,7 @@ import { Provider } from 'react-redux';
 import { PaperProvider } from 'react-native-paper';
 import AppNavigator from './src/navigation/AppNavigator';
 import SelfHostedLoginScreen from './src/screens/Auth/SelfHostedLoginScreen';
+import LiveMessageBridge from './src/components/LiveMessageBridge';
 import { SessionProvider } from './src/context/SessionContext';
 import {
   clearStoredApiBaseUrl,
@@ -95,7 +96,10 @@ export default function App() {
               }}
             >
               {token ? (
-                <AppNavigator />
+                <>
+                  <AppNavigator />
+                  <LiveMessageBridge />
+                </>
               ) : (
                 <SelfHostedLoginScreen
                   initialApiBaseUrl={apiBaseUrl}

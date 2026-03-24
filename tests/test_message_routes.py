@@ -5,7 +5,7 @@ import pytest
 
 from backend.api.main import app
 from backend.api.routes.auth import create_token
-from database import Customer, Message, SessionLocal
+from database import ConversationAutomationState, Customer, Message, SessionLocal
 
 
 def auth_headers():
@@ -16,6 +16,7 @@ def auth_headers():
 def clear_message_tables():
     db = SessionLocal()
     try:
+        db.query(ConversationAutomationState).delete()
         db.query(Message).delete()
         db.query(Customer).delete()
         db.commit()
@@ -115,3 +116,139 @@ async def test_conversations_are_split_by_customer_and_read_state_updates():
             if item["id"] == "chat_a"
         )
         assert updated_chat_a["unread_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_auto_reply_waits_for_human_window_before_ai_takes_over():
+    clear_message_tables()
+    db = SessionLocal()
+    try:
+        customer = Customer(
+            id="customer_wait",
+            xianyu_id="buyer_wait",
+            name="王五",
+            behavior={},
+            preferences={},
+            purchase_history=[],
+        )
+        inbound = Message(
+            id="wait_inbound",
+            chat_id="chat_wait",
+            customer_id=customer.id,
+            direction="inbound",
+            content="还在吗？",
+            sentiment=None,
+            created_at=datetime.utcnow(),
+        )
+        db.add_all([customer, inbound])
+        db.commit()
+    finally:
+        db.close()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/messages/wait_inbound/auto-reply",
+            headers=auth_headers(),
+            json={"force": False},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["status"] == "waiting_human"
+        assert payload["conversation_control"]["status"] == "waiting_human"
+        assert payload["conversation_control"]["wait_remaining_seconds"] is not None
+
+
+@pytest.mark.asyncio
+async def test_manual_reply_disables_ai_for_current_conversation_cycle():
+    clear_message_tables()
+    db = SessionLocal()
+    try:
+        customer = Customer(
+            id="customer_manual",
+            xianyu_id="buyer_manual",
+            name="赵六",
+            behavior={},
+            preferences={},
+            purchase_history=[],
+        )
+        inbound = Message(
+            id="manual_inbound",
+            chat_id="chat_manual",
+            customer_id=customer.id,
+            direction="inbound",
+            content="最低多少？",
+            sentiment=None,
+            created_at=datetime.utcnow() - timedelta(minutes=1),
+        )
+        db.add_all([customer, inbound])
+        db.commit()
+    finally:
+        db.close()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        send_response = await client.post(
+            "/api/v1/messages/send",
+            headers=auth_headers(),
+            json={"conversation_id": "chat_manual", "content": "我这边人工先给您确认一下。"},
+        )
+        assert send_response.status_code == 200
+
+        response = await client.post(
+            "/api/v1/messages/manual_inbound/auto-reply",
+            headers=auth_headers(),
+            json={"force": False},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["status"] == "manual_control"
+        assert payload["conversation_control"]["status"] == "manual_control"
+
+
+@pytest.mark.asyncio
+async def test_auto_reply_resumes_after_five_minutes_without_human_intervention():
+    clear_message_tables()
+    db = SessionLocal()
+    try:
+        customer = Customer(
+            id="customer_resume",
+            xianyu_id="buyer_resume",
+            name="孙七",
+            behavior={},
+            preferences={},
+            purchase_history=[],
+        )
+        inbound = Message(
+            id="resume_inbound",
+            chat_id="chat_resume",
+            customer_id=customer.id,
+            direction="inbound",
+            content="还能便宜点吗？",
+            sentiment=None,
+            created_at=datetime.utcnow() - timedelta(minutes=6),
+        )
+        db.add_all([customer, inbound])
+        db.commit()
+    finally:
+        db.close()
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        response = await client.post(
+            "/api/v1/messages/resume_inbound/auto-reply",
+            headers=auth_headers(),
+            json={"force": False},
+        )
+        assert response.status_code == 200
+        payload = response.json()
+        assert payload["status"] == "sent"
+        assert payload["conversation_control"]["status"] == "ai_replied"
+
+    db = SessionLocal()
+    try:
+        reply = db.query(Message).filter(Message.intent == "ai_auto_reply").first()
+        assert reply is not None
+        assert reply.chat_id == "chat_resume"
+    finally:
+        db.close()

@@ -25,6 +25,7 @@ from backend.message_runtime import (
     needs_manual_review,
     pick_customer_level,
 )
+from backend.conversation_control import get_conversation_control_payload, refresh_conversation_control
 from backend.orchestrator.models import WorkflowState
 from backend.orchestrator.store import WorkflowStore
 from backend.websocket.handler import manager
@@ -303,6 +304,34 @@ class MessageWorkflowService:
             )
             return
 
+        control_state, _ = refresh_conversation_control(db, state.chat_id)
+        control_payload = get_conversation_control_payload(db, state.chat_id)
+        state.metadata["conversation_control"] = control_payload
+
+        if control_state.status == "manual_control":
+            state.status = "manual_control"
+            state.add_trace(
+                step="delivery",
+                status="manual_control",
+                summary="当前会话已有人工介入，本轮 AI 停止接管",
+                payload=control_payload,
+            )
+            return
+
+        if (
+            control_state.status == "waiting_human"
+            and control_state.latest_customer_message_id == msg.id
+            and not force
+        ):
+            state.status = "waiting_human"
+            state.add_trace(
+                step="delivery",
+                status="waiting_human",
+                summary="当前会话已进入 5 分钟人工处理窗口，暂不自动回复",
+                payload=control_payload,
+            )
+            return
+
         existing = self._find_follow_up_reply(db, msg)
         if existing and not force:
             state.status = "already_sent"
@@ -316,6 +345,7 @@ class MessageWorkflowService:
             customer_id=msg.customer_id,
             direction="outbound",
             content=state.action.get("suggested_reply", ""),
+            intent="ai_auto_reply",
             created_at=datetime.utcnow(),
         )
         msg.sentiment = "processed"
@@ -338,9 +368,13 @@ class MessageWorkflowService:
         db.add(reply)
         db.commit()
         db.refresh(reply)
+        refresh_conversation_control(db, state.chat_id)
+        control_payload = get_conversation_control_payload(db, state.chat_id)
+        db.commit()
 
         state.status = "sent"
         state.metadata["reply"] = self._serialize_message(reply)
+        state.metadata["conversation_control"] = control_payload
         state.add_trace(step="delivery", status="sent", summary=delivery_summary)
 
         try:
