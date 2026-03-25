@@ -1,13 +1,17 @@
 """Persistent workflow store backed by DecisionLog."""
 from __future__ import annotations
 
+import logging
 from typing import Any, Optional
 
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import OperationalError
 
 from database import DecisionLog
 from backend.orchestrator.models import WorkflowState
+
+logger = logging.getLogger(__name__)
 
 
 class WorkflowStore:
@@ -48,7 +52,16 @@ class WorkflowStore:
         record.reasoning = " -> ".join(item.step for item in state.trace[-6:]) or "start"
         record.outcome = state.status
         record.confidence = float(state.action.get("confidence", 0.0))
-        db.commit()
+        try:
+            db.commit()
+        except OperationalError as exc:
+            db.rollback()
+            # SQLite can briefly lock under concurrent preview requests. Losing a
+            # workflow trace is acceptable; failing the reply path is not.
+            if "database is locked" in str(exc).lower():
+                logger.warning("Skipping workflow trace persistence because SQLite is locked")
+                return
+            raise
 
     def get_run(self, db: Session, run_id: str) -> Optional[WorkflowState]:
         record = db.query(DecisionLog).filter(DecisionLog.id == run_id).first()

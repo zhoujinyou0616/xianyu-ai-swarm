@@ -84,7 +84,7 @@ def run_browser_user(
                 checks.append("my_tab")
 
                 phase = "open_browser_agent"
-                page.get_by_text("浏览器执行器").click()
+                page.get_by_text("浏览器执行器", exact=True).click()
 
                 phase = "wait_browser_agent"
                 page.get_by_text("已绑定设备").wait_for(timeout=20000)

@@ -23,6 +23,8 @@ MODEL_PRESETS: Dict[str, Dict[str, str]] = {
     },
 }
 
+LLM_PROVIDER_TIMEOUT_SECONDS = 3.5
+
 
 def get_model_preset(model_name: str) -> Optional[Dict[str, str]]:
     return MODEL_PRESETS.get(model_name)
@@ -104,7 +106,12 @@ async def generate_customer_reply(
 {source_message}
 """.strip()
 
-    client = AsyncOpenAI(api_key=settings["api_key"], base_url=settings["base_url"])
+    client = AsyncOpenAI(
+        api_key=settings["api_key"],
+        base_url=settings["base_url"],
+        timeout=LLM_PROVIDER_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
     response = await client.chat.completions.create(
         model=settings["model_id"],
         messages=[
@@ -164,7 +171,12 @@ async def run_copilot_command(
 {facts_text}
 """.strip()
 
-    client = AsyncOpenAI(api_key=settings["api_key"], base_url=settings["base_url"])
+    client = AsyncOpenAI(
+        api_key=settings["api_key"],
+        base_url=settings["base_url"],
+        timeout=LLM_PROVIDER_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
     response = await client.chat.completions.create(
         model=settings["model_id"],
         messages=[

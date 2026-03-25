@@ -1,6 +1,7 @@
 """Lightweight orchestrator for message workflows."""
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime
 from typing import Any, Dict, Optional
 from uuid import uuid4
@@ -29,6 +30,8 @@ from backend.conversation_control import get_conversation_control_payload, refre
 from backend.orchestrator.models import WorkflowState
 from backend.orchestrator.store import WorkflowStore
 from backend.websocket.handler import manager
+
+LLM_REPLY_TIMEOUT_SECONDS = 4.0
 
 
 class MessageWorkflowService:
@@ -240,12 +243,15 @@ class MessageWorkflowService:
         }.get(str(customer_payload.get("level", "new")), "新客户")
 
         try:
-            llm_result = await generate_customer_reply(
-                source_message=msg.content or "",
-                customer_payload=customer_payload,
-                ai_config=ai_config,
-                negotiation_space=negotiation_space,
-                manual_review_reason=manual_review_reason,
+            llm_result = await asyncio.wait_for(
+                generate_customer_reply(
+                    source_message=msg.content or "",
+                    customer_payload=customer_payload,
+                    ai_config=ai_config,
+                    negotiation_space=negotiation_space,
+                    manual_review_reason=manual_review_reason,
+                ),
+                timeout=LLM_REPLY_TIMEOUT_SECONDS,
             )
         except Exception:
             llm_result = None
