@@ -4,21 +4,25 @@ API 测试脚本
 """
 
 import sys
-sys.path.insert(0, '/Users/eugene/ownerspace/xianyu-ai-swarm')
+import os
+# 自动添加项目根目录到路径
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 import asyncio
 import httpx
 from loguru import logger
 
-
-BASE_URL = "http://localhost:13000/api/v1"
+# 从环境变量读取 BASE_URL，默认为本地开发服务器
+BASE_URL = os.getenv("API_BASE_URL", "http://localhost:13000/api/v1")
+# 健康检查端点（不含 /api/v1 前缀）
+HEALTH_URL = os.getenv("API_HEALTH_URL", "http://localhost:13000/health")
 
 
 async def test_health():
     """测试健康检查"""
     print("\n🧪 测试健康检查...")
     async with httpx.AsyncClient() as client:
-        response = await client.get("http://localhost:13000/health")
+        response = await client.get(HEALTH_URL)
         print(f"   状态码: {response.status_code}")
         print(f"   响应: {response.json()}")
 

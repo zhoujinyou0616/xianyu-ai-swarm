@@ -1,6 +1,11 @@
 """
 WebSocket 处理器
 实现消息实时推送
+
+客户端重连建议（指数退避）:
+- 初次重连: 1s
+- 后续重连: 2s, 4s, 8s, 16s（最大）
+- 最大重试次数: 10 次
 """
 
 from fastapi import WebSocket, WebSocketDisconnect
@@ -9,6 +14,13 @@ from loguru import logger
 import asyncio
 import json
 from datetime import datetime
+
+# WebSocket 重连配置建议（供客户端参考）
+WS_RECONNECT_CONFIG = {
+    "initial_delay": 1.0,      # 初始重连延迟（秒）
+    "max_delay": 16.0,         # 最大重连延迟（秒）
+    "max_attempts": 10,        # 最大重试次数
+}
 
 
 class ConnectionManager:
@@ -354,49 +366,3 @@ async def process_websocket_message(client_id: str, message: dict):
                 "message": f"未知的消息类型: {message_type}"
             }
         )
-
-
-# 测试代码
-async def test_connection_manager():
-    """测试连接管理器"""
-    print("\n🧪 测试 WebSocket 连接管理器...")
-    
-    # 创建模拟 WebSocket
-    class MockWebSocket:
-        def __init__(self):
-            self.messages = []
-        
-        async def accept(self):
-            pass
-        
-        async def send_json(self, message):
-            self.messages.append(message)
-            print(f"   发送消息: {message}")
-        
-        async def receive_text(self):
-            await asyncio.sleep(0.1)
-            return '{"type": "ping"}'
-    
-    test_manager = ConnectionManager()
-    
-    # 测试连接
-    ws = MockWebSocket()
-    await test_manager.connect(ws, "client_1", "user_1")
-    
-    # 测试订阅
-    test_manager.subscribe_chat("client_1", "chat_1")
-    
-    # 测试广播
-    await test_manager.broadcast_to_chat("chat_1", {
-        "type": "test",
-        "message": "测试消息"
-    })
-    
-    # 测试断开
-    test_manager.disconnect("client_1", "user_1")
-    
-    print("✅ 连接管理器测试通过")
-
-
-if __name__ == "__main__":
-    asyncio.run(test_connection_manager())

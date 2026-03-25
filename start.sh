@@ -1,7 +1,16 @@
 #!/bin/bash
 # 闲鱼 AI 客服系统 - 完整启动脚本
 
-cd /Users/eugene/ownerspace/xianyu-ai-swarm
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+if [ ! -d "venv" ]; then
+    echo "❌ 虚拟环境不存在，正在创建..."
+    python -m venv venv
+    source venv/bin/activate
+    pip install -q -r requirements.txt
+fi
+
 source venv/bin/activate
 
 echo "🦞 闲鱼 AI 客服系统启动中..."

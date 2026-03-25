@@ -1,9 +1,11 @@
 """OpenAI-compatible LLM provider integration for domestic models."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Dict, List, Optional
 
 from openai import AsyncOpenAI
+from openai import APITimeoutError, APIError, RateLimitError
 
 from backend.skillpacks.loader import load_profit_shrimp_playbook
 
@@ -23,7 +25,12 @@ MODEL_PRESETS: Dict[str, Dict[str, str]] = {
     },
 }
 
-LLM_PROVIDER_TIMEOUT_SECONDS = 3.5
+# LLM 调用超时配置（秒）
+LLM_PROVIDER_TIMEOUT_SECONDS = 10.0
+# 最大重试次数
+LLM_MAX_RETRIES = 2
+# 重试退避基数（秒）
+LLM_RETRY_BASE_DELAY = 0.5
 
 
 def get_model_preset(model_name: str) -> Optional[Dict[str, str]]:
@@ -50,6 +57,66 @@ def resolve_provider_settings(ai_config: Dict[str, Any]) -> Optional[Dict[str, s
         "model_id": model_id,
         "api_key": api_key,
     }
+
+
+async def _call_llm_with_retry(
+    client: AsyncOpenAI,
+    model_id: str,
+    messages: List[Dict[str, str]],
+    temperature: float,
+    max_tokens: int,
+    max_retries: int = LLM_MAX_RETRIES,
+) -> Optional[str]:
+    """
+    带重试机制的 LLM 调用
+
+    Args:
+        client: OpenAI 客户端
+        model_id: 模型 ID
+        messages: 消息列表
+        temperature: 温度参数
+        max_tokens: 最大 token 数
+        max_retries: 最大重试次数
+
+    Returns:
+        响应文本，失败返回 None
+    """
+    last_error = None
+
+    for attempt in range(max_retries + 1):
+        try:
+            response = await client.chat.completions.create(
+                model=model_id,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                timeout=LLM_PROVIDER_TIMEOUT_SECONDS,
+            )
+            content = response.choices[0].message.content if response.choices else ""
+            return (content or "").strip() or None
+
+        except APITimeoutError as e:
+            last_error = e
+            if attempt < max_retries:
+                # 指数退避
+                delay = LLM_RETRY_BASE_DELAY * (2 ** attempt)
+                await asyncio.sleep(delay)
+
+        except (APIError, RateLimitError) as e:
+            last_error = e
+            if attempt < max_retries:
+                delay = LLM_RETRY_BASE_DELAY * (2 ** attempt)
+                await asyncio.sleep(delay)
+
+        except Exception as e:
+            # 其他异常不重试
+            from loguru import logger
+            logger.error(f"LLM 调用异常: {e}")
+            return None
+
+    from loguru import logger
+    logger.warning(f"LLM 调用失败，已重试 {max_retries} 次: {last_error}")
+    return None
 
 
 async def generate_customer_reply(
@@ -90,7 +157,7 @@ async def generate_customer_reply(
 8. 卖家个人风格总结：{ai_config.get("seller_style_summary", "")}
 9. 尽量模仿这些示例回复的节奏和用词：
 {style_examples_text or "- 暂无示例，保持自然成交口吻"}
-10. 额外遵循这套“赚钱的虾”成交打法：
+10. 额外遵循这套"赚钱的虾"成交打法：
 {shrimp_reply_playbook or "- 先接住客户，再推进成交；售后风险转人工。"}
 11. 不要输出 JSON，不要解释，只输出最终回复文案
 """.strip()
@@ -110,19 +177,22 @@ async def generate_customer_reply(
         api_key=settings["api_key"],
         base_url=settings["base_url"],
         timeout=LLM_PROVIDER_TIMEOUT_SECONDS,
-        max_retries=0,
+        max_retries=0,  # 我们自己实现重试逻辑
     )
-    response = await client.chat.completions.create(
-        model=settings["model_id"],
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    text = await _call_llm_with_retry(
+        client=client,
+        model_id=settings["model_id"],
+        messages=messages,
         temperature=float(ai_config.get("temperature", 0.7)),
         max_tokens=int(ai_config.get("max_tokens", 500)),
     )
-    content = response.choices[0].message.content if response.choices else ""
-    text = (content or "").strip()
+
     if not text:
         return None
 
@@ -155,7 +225,7 @@ async def run_copilot_command(
 2. 所有结论必须基于提供的事实，不要虚构平台数据
 3. 语言要像商家经营助手，不要写成长报告
 4. 如果用户是要求生成话术，就直接给可复制的话术
-5. 额外遵循“赚钱的虾”经营打法：
+5. 额外遵循"赚钱的虾"经营打法：
 {playbook}
 6. 不输出 JSON
 """.strip().format(playbook=shrimp_copilot_playbook or "- 先清理高价值客户，再处理低库存和商品优化。")
@@ -175,19 +245,22 @@ async def run_copilot_command(
         api_key=settings["api_key"],
         base_url=settings["base_url"],
         timeout=LLM_PROVIDER_TIMEOUT_SECONDS,
-        max_retries=0,
+        max_retries=0,  # 我们自己实现重试逻辑
     )
-    response = await client.chat.completions.create(
-        model=settings["model_id"],
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": user_prompt},
-        ],
+
+    messages = [
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ]
+
+    text = await _call_llm_with_retry(
+        client=client,
+        model_id=settings["model_id"],
+        messages=messages,
         temperature=min(float(ai_config.get("temperature", 0.7)), 0.9),
         max_tokens=min(int(ai_config.get("max_tokens", 500)), 900),
     )
-    content = response.choices[0].message.content if response.choices else ""
-    text = (content or "").strip()
+
     if not text:
         return None
 

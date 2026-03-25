@@ -48,7 +48,8 @@ class VectorDatabase:
         """获取或创建集合"""
         try:
             return self.client.get_collection(name=name)
-        except:
+        except chromadb.exceptions.InvalidCollectionException:
+            # 集合不存在，创建新集合
             return self.client.create_collection(
                 name=name,
                 metadata=metadata or {}

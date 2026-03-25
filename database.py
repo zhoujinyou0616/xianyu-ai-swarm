@@ -249,4 +249,4 @@ with engine.connect() as conn:
     conn.commit()
 
 
-print("✅ 数据库初始化完成")
+print("[OK] 数据库初始化完成")
