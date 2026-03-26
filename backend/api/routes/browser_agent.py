@@ -482,6 +482,34 @@ async def sync_agent_messages(
     db.commit()
     db.refresh(device)
 
+    # 通知并广播新消息到所有订阅的客户端
+    for session_meta in summary.get("sessions", []):
+        conversation_id = str(session_meta.get("session_id") or "")
+        if not conversation_id:
+            continue
+
+        # 获取该会话的最新消息用于广播
+        messages = db.query(DBMessage).filter(
+            DBMessage.chat_id == conversation_id
+        ).order_by(DBMessage.created_at.desc()).limit(10).all()
+
+        for msg in reversed(messages):  # 按时间正序发送
+            await manager.broadcast_to_chat(
+                conversation_id,
+                {
+                    "type": "new_message",
+                    "chat_id": conversation_id,
+                    "message": {
+                        "id": msg.id,
+                        "conversation_id": conversation_id,
+                        "sender_type": "customer" if msg.direction == "inbound" else "ai",
+                        "content": msg.content,
+                        "create_time": msg.created_at.isoformat(),
+                        "is_read": msg.sentiment is not None
+                    }
+                }
+            )
+
     for notification in notifications:
         await manager.notify_conversation_alert(**notification)
 

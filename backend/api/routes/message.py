@@ -18,6 +18,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from backend.gateway import ensure_gateway_connected, get_gateway_client, get_gateway_status_for_account
 from database import Account, Customer, Message as DBMessage, SessionLocal
 from backend.api.routes.config import get_current_ai_config
+from backend.websocket.handler import manager
 from backend.conversation_control import get_conversation_control_payload, refresh_conversation_control
 from backend.message_runtime import (
     MANUAL_REVIEW_LABELS,
@@ -311,7 +312,24 @@ async def send_message(message: SendMessage, db: Session = Depends(get_db)):
     db.refresh(new_msg)
     refresh_conversation_control(db, message.conversation_id)
     db.commit()
-    
+
+    # WebSocket 广播新消息到所有订阅该会话的客户端
+    await manager.broadcast_to_chat(
+        message.conversation_id,
+        {
+            "type": "new_message",
+            "chat_id": message.conversation_id,
+            "message": {
+                "id": new_msg.id,
+                "conversation_id": message.conversation_id,
+                "sender_type": "ai",
+                "content": message.content,
+                "create_time": new_msg.created_at.isoformat(),
+                "is_read": True
+            }
+        }
+    )
+
     return {
         "message_id": new_msg.id,
         "status": "sent",
@@ -372,6 +390,23 @@ async def send_real_message(message: SendMessage, db: Session = Depends(get_db))
     db.refresh(new_msg)
     refresh_conversation_control(db, message.conversation_id)
     db.commit()
+
+    # WebSocket 广播新消息到所有订阅该会话的客户端
+    await manager.broadcast_to_chat(
+        message.conversation_id,
+        {
+            "type": "new_message",
+            "chat_id": message.conversation_id,
+            "message": {
+                "id": new_msg.id,
+                "conversation_id": message.conversation_id,
+                "sender_type": "ai",
+                "content": message.content,
+                "create_time": new_msg.created_at.isoformat(),
+                "is_read": True
+            }
+        }
+    )
 
     return {
         "message_id": new_msg.id,
