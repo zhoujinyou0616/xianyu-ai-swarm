@@ -399,17 +399,25 @@ async def sync_agent_messages(
     db: Session = Depends(get_db),
     x_agent_token: Optional[str] = Header(default=None),
 ):
+    import logging
+    logger = logging.getLogger(__name__)
     device = _require_agent_device(db, x_agent_token)
     now = _utcnow()
     had_previous_sync = bool((device.capabilities or {}).get("last_sync_summary"))
-    summary = ingest_sync_payload_to_local_db(
-        db,
-        login_profile_payload=payload.login_profile,
-        web_profile_payload=payload.web_profile,
-        sessions=payload.sessions,
-        messages_by_session=payload.messages_by_session,
-        item_details_by_id=payload.item_details_by_id,
-    )
+    try:
+        summary = ingest_sync_payload_to_local_db(
+            db,
+            login_profile_payload=payload.login_profile,
+            web_profile_payload=payload.web_profile,
+            sessions=payload.sessions,
+            messages_by_session=payload.messages_by_session,
+            item_details_by_id=payload.item_details_by_id,
+        )
+    except Exception as exc:
+        import traceback
+        error_details = f"ingest_sync_payload_to_local_db failed: {type(exc).__name__}: {exc}\n{traceback.format_exc()}"
+        logger.error(error_details)
+        raise HTTPException(status_code=500, detail=error_details) from exc
     notifications: List[Dict[str, Any]] = []
     auto_reply_targets: List[DBMessage] = []
 

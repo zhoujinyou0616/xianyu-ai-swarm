@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["chrome-devtools-mcp"]
+    },
+    "jsreverser": {
+      "command": "node",
+      "args": ["D:\\gitwork\\JSReverser-MCP\\build\\src\\index.js"]
+    }
+  }
+}

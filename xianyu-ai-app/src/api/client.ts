@@ -11,13 +11,36 @@ const client = axios.create({
 client.interceptors.request.use(
   async (config: InternalAxiosRequestConfig) => {
     const [baseUrl, token] = await Promise.all([getStoredApiBaseUrl(), getStoredAuthToken()]);
-    config.baseURL = baseUrl ?? API_BASE_URL;
+
+    // 强制使用正确的API地址（临时修复）
+    const correctBaseUrl = 'http://192.168.3.106:13000/api/v1';
+    config.baseURL = correctBaseUrl;
+
+    // 设置Authorization头
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+
+    // 确保Content-Type正确
+    if (!config.headers['Content-Type']) {
+      config.headers['Content-Type'] = 'application/json';
+    }
+
+    // 调试日志（开发环境）
+    if (__DEV__) {
+      console.log('[API Request]', config.method?.toUpperCase(), config.baseURL + config.url);
+      console.log('[Headers]', config.headers);
+    }
+
     return config;
   },
-  (error: AxiosError) => Promise.reject(error)
+  (error: AxiosError) => {
+    // 调试日志
+    if (__DEV__) {
+      console.error('[API Request Error]', error.message);
+    }
+    return Promise.reject(error);
+  }
 );
 
 // 直接返回 data

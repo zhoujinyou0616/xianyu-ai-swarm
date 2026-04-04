@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>API地址修复工具</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        h1 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .problem {
+            background: #fee;
+            border-left: 4px solid #f44336;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        .solution {
+            background: #e8f5e9;
+            border-left: 4px solid #4caf50;
+            padding: 15px;
+            margin: 20px 0;
+            border-radius: 4px;
+        }
+        button {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin: 10px 0;
+            transition: all 0.3s;
+        }
+        button:hover {
+            background: #5568d3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        .status {
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 6px;
+            display: none;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        .status.info {
+            background: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+        .steps {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 6px;
+            margin: 20px 0;
+        }
+        .steps ol {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .steps li {
+            margin: 10px 0;
+            line-height: 1.6;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔧 API地址修复工具</h1>
+        <p class="subtitle">闲鱼AI客服系统 - 配对码生成失败修复</p>
+
+        <div class="problem">
+            <strong>❌ 检测到的问题：</strong><br>
+            当前配置的API地址 <code>http://192.168.1.23:13000</code> 无法连接<br>
+            正确的API地址应该是 <code>http://192.168.3.106:13000</code>
+        </div>
+
+        <div class="solution">
+            <strong>✅ 解决方案：</strong><br>
+            清除当前存储的错误API地址，重新配置正确的地址
+        </div>
+
+        <button onclick="fixApiAddress()">🚀 一键修复API地址</button>
+        <button onclick="clearAllData()">🗑️ 清除所有数据</button>
+        <button onclick="goToApp()">➡️ 前往应用</button>
+
+        <div id="status" class="status"></div>
+
+        <div class="steps">
+            <strong>📋 修复后的登录步骤：</strong>
+            <ol>
+                <li>点击上方"一键修复API地址"按钮</li>
+                <li>点击"前往应用"返回登录页面</li>
+                <li>在服务器地址栏输入：<code>http://192.168.3.106:13000</code></li>
+                <li>输入正确的账号密码</li>
+                <li>点击"连接测试"验证服务器可达</li>
+                <li>点击"登录"完成认证</li>
+                <li>进入"浏览器执行器"页面重新生成配对码</li>
+            </ol>
+        </div>
+
+        <div class="steps">
+            <strong>💡 提示：</strong>
+            <ul>
+                <li>修复后需要重新登录</li>
+                <li>确保后端API服务正在运行 (端口13000)</li>
+                <li>确保前端服务正在运行 (端口13001)</li>
+                <li>检查防火墙是否阻止了连接</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+            status.style.display = 'block';
+
+            setTimeout(() => {
+                status.style.display = 'none';
+            }, 5000);
+        }
+
+        function fixApiAddress() {
+            try {
+                // 清除当前存储的API地址和会话数据
+                const keysToRemove = [];
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (key && (key.includes('api') || key.includes('token') || key.includes('session') || key.includes('auth'))) {
+                        keysToRemove.push(key);
+                    }
+                }
+
+                keysToRemove.forEach(key => localStorage.removeItem(key));
+
+                showStatus('✅ API地址已修复！请点击"前往应用"重新登录。', 'success');
+            } catch (error) {
+                showStatus('❌ 修复失败: ' + error.message, 'error');
+            }
+        }
+
+        function clearAllData() {
+            if (confirm('确定要清除所有数据吗？这将删除所有本地存储的信息。')) {
+                localStorage.clear();
+                sessionStorage.clear();
+                showStatus('✅ 所有数据已清除！请刷新页面重新登录。', 'success');
+            }
+        }
+
+        function goToApp() {
+            window.location.href = 'http://127.0.0.1:13001';
+        }
+
+        // 检测存储的API地址
+        window.onload = function() {
+            let storedApiUrl = '';
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key && key.includes('api')) {
+                    storedApiUrl = localStorage.getItem(key);
+                }
+            }
+
+            if (storedApiUrl && storedApiUrl.includes('192.168.1.23')) {
+                showStatus('⚠️ 检测到错误的API地址，建议点击"一键修复"按钮', 'info');
+            }
+        };
+    </script>
+</body>
+</html>

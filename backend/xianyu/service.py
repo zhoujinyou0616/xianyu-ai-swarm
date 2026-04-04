@@ -594,11 +594,12 @@ class XianyuMTopClient:
         fetchs: int = 20,
         version: Optional[int] = None,
     ) -> List[Dict[str, Any]]:
+        # 尝试获取最新消息 - 不设置 start 参数或使用特定值
         req: Dict[str, Any] = {
             "type": 1,
             "fetchs": fetchs,
             "sessionId": int(session_id) if str(session_id).isdigit() else session_id,
-            "start": 0,
+            # 不设置 start，让 API 返回最新消息
             "includeRequestMsg": True,
         }
         if version is not None:
@@ -608,7 +609,15 @@ class XianyuMTopClient:
             v="1.0",
             data={"req": json.dumps(req, separators=(",", ":"))},
         )
-        return list(((payload.get("data") or {}).get("messages") or []))
+        messages = list(((payload.get("data") or {}).get("messages") or []))
+        # 按时间倒序排序，确保最新消息在前
+        messages.sort(
+            key=lambda m: _coerce_datetime(
+                _pick_first(m, [("message", "createAt"), ("createAt",), ("sendTime",)])
+            ),
+            reverse=True
+        )
+        return messages
 
     async def get_item_detail(self, item_id: str) -> Dict[str, Any]:
         payload = await self.call(

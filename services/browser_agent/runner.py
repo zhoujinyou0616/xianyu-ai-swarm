@@ -6,10 +6,18 @@ import asyncio
 import contextlib
 import json
 import sys
+import os
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
+
+# Fix Windows encoding issue for Unicode characters
+if sys.platform == 'win32':
+    import io
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8', errors='replace')
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8', errors='replace')
+    os.environ['PYTHONIOENCODING'] = 'utf-8'
 
 import aiohttp
 from playwright.async_api import BrowserContext, Page, async_playwright
@@ -269,25 +277,45 @@ class BrowserOperator:
         return "; ".join(f"{name}={value}" for name, value in cookie_map.items())
 
     async def build_sync_payload(self, fetch_sessions: int, messages_per_session: int) -> Dict[str, Any]:
+        import logging
+        logger = logging.getLogger(__name__)
+
+        logger.info("🔄 Starting build_sync_payload...")
         state = await self.current_state()
+        logger.info(f"✅ Current state: login_state={state.get('login_state')}, url={state.get('current_url')}")
+
         if state.get("login_state") != "logged_in":
             raise RuntimeError("闲鱼尚未登录，无法同步消息")
 
         raw_cookie = await self.export_cookie_string()
+        logger.info(f"✅ Exported cookie: {len(raw_cookie)} chars")
         if not raw_cookie:
             raise RuntimeError("未从浏览器中读取到可用 Cookie")
 
         user_agent = await self.get_user_agent()
+        logger.info(f"✅ User agent: {user_agent[:50]}...")
+
         async with XianyuMTopClient(raw_cookie, user_agent=user_agent or None) as client:
+            logger.info("🌐 Calling get_login_user_info...")
             login_profile = await client.get_login_user_info()
+            logger.info(f"✅ Login profile: {login_profile.as_dict()}")
+
+            logger.info("🌐 Calling get_web_profile...")
             web_profile = await client.get_web_profile()
+            logger.info(f"✅ Web profile: {web_profile.as_dict()}")
+
+            logger.info("🌐 Calling get_sessions...")
             sessions = await client.get_sessions(fetch_num=fetch_sessions)
+            logger.info(f"✅ Got {len(sessions)} sessions")
+
             messages_by_session: Dict[str, Any] = {}
             item_ids: set[str] = set()
-            for session in sessions:
+            for i, session in enumerate(sessions):
                 session_id = _extract_session_id(session)
                 if not session_id:
+                    logger.warning(f"⚠️ Session {i}: no session_id")
                     continue
+                logger.info(f"📝 Session {i}: {session_id}")
                 _collect_item_ids(session, item_ids)
                 try:
                     messages_by_session[str(session_id)] = await client.get_messages(
@@ -295,18 +323,24 @@ class BrowserOperator:
                         version=_extract_session_version(session),
                         fetchs=messages_per_session,
                     )
+                    logger.info(f"✅ Got {len(messages_by_session[str(session_id)])} messages for session {session_id}")
                     for raw_message in messages_by_session[str(session_id)]:
                         _collect_item_ids(raw_message, item_ids)
-                except Exception:
+                except Exception as exc:
+                    logger.warning(f"⚠️ Failed to get messages for session {session_id}: {exc}")
                     messages_by_session[str(session_id)] = []
+
+            logger.info(f"🏷️ Collected {len(item_ids)} unique item IDs")
             item_details_by_id: Dict[str, Any] = {}
-            for item_id in list(item_ids)[:12]:
+            for i, item_id in enumerate(list(item_ids)[:12]):
                 try:
                     item_details_by_id[item_id] = await client.get_item_detail(item_id)
-                except Exception:
+                    logger.info(f"✅ Got item details {i+1}/{min(len(item_ids), 12)}: {item_id}")
+                except Exception as exc:
+                    logger.warning(f"⚠️ Failed to get item details for {item_id}: {exc}")
                     continue
 
-        return {
+        result = {
             "login_profile": login_profile.as_dict(),
             "web_profile": web_profile.as_dict(),
             "sessions": sessions,
@@ -317,6 +351,8 @@ class BrowserOperator:
             "login_state": state.get("login_state"),
             "request_context": get_request_context(user_agent or None),
         }
+        logger.info(f"✅ build_sync_payload complete: {len(sessions)} sessions, {sum(len(v) for v in messages_by_session.values())} messages")
+        return result
 
     async def execute_task(self, task: Dict[str, Any]) -> Dict[str, Any]:
         task_type = task["task_type"]
@@ -390,11 +426,23 @@ async def run(args: argparse.Namespace) -> None:
 
         async def perform_sync() -> Dict[str, Any]:
             async with operator_lock:
-                sync_payload = await operator.build_sync_payload(
-                    fetch_sessions=args.sync_sessions,
-                    messages_per_session=args.sync_messages,
-                )
-            sync_response = await api.sync_messages(sync_payload)
+                try:
+                    sync_payload = await operator.build_sync_payload(
+                        fetch_sessions=args.sync_sessions,
+                        messages_per_session=args.sync_messages,
+                    )
+                except Exception as exc:
+                    import traceback
+                    error_details = f"build_sync_payload failed: {type(exc).__name__}: {exc}\n{traceback.format_exc()}"
+                    print(f"❌ {error_details}")
+                    raise RuntimeError(error_details) from exc
+            try:
+                sync_response = await api.sync_messages(sync_payload)
+            except Exception as exc:
+                import traceback
+                error_details = f"sync_messages API call failed: {type(exc).__name__}: {exc}\n{traceback.format_exc()}"
+                print(f"❌ {error_details}")
+                raise RuntimeError(error_details) from exc
             summary = sync_response.get("summary") or {}
             return {
                 "current_url": sync_payload.get("current_url"),

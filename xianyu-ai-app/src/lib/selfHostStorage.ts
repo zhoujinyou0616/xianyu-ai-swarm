@@ -6,7 +6,7 @@ const AUTH_TOKEN_KEY = 'xianyu:selfhost:authToken';
 const USERNAME_KEY = 'xianyu:selfhost:username';
 
 export const DEFAULT_API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://192.168.1.23:13000/api/v1';
 
 function canUseBrowserStorage(): boolean {
   return Platform.OS === 'web' && typeof window !== 'undefined' && !!window.localStorage;

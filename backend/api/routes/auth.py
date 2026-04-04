@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 import time
 from uuid import uuid4
+from loguru import logger
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
@@ -104,18 +105,22 @@ def ensure_bootstrap_admin() -> None:
 
 @router.post("/login", response_model=Token)
 async def login(user: UserLogin, db: Session = Depends(get_db)):
+    logger.info(f"收到登录请求: username={user.username}")
     ensure_bootstrap_admin()
     stored_user = _get_user_by_username(db, user.username)
     if not stored_user:
+        logger.warning(f"用户不存在: {user.username}")
         raise HTTPException(status_code=401, detail="用户名或密码错误")
 
     if not verify_password(user.password, stored_user.password_hash):
+        logger.warning(f"密码错误: {user.username}")
         raise HTTPException(status_code=401, detail="用户名或密码错误")
 
     stored_user.last_login = datetime.utcnow()
     db.commit()
 
     token = create_token(stored_user.id, stored_user.username, stored_user.role)
+    logger.info(f"登录成功: {user.username}")
     return {"access_token": token, "token_type": "bearer"}
 
 

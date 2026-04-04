@@ -113,12 +113,9 @@ export default function SelfHostedLoginScreen({ initialApiBaseUrl, onAuthenticat
         message: '正在进入商家后台…',
       });
 
-      if (Platform.OS === 'web' && typeof window !== 'undefined') {
-        await onAuthenticated(authPayload);
-        return;
-      }
-
+      console.log('✅ Calling onAuthenticated with:', authPayload);
       await onAuthenticated(authPayload);
+      console.log('✅ onAuthenticated completed');
     } catch (error: any) {
       const detail =
         error?.response?.data?.detail ??

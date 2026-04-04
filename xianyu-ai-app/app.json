@@ -7,7 +7,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
@@ -27,9 +26,7 @@
       "permissions": [
         "INTERNET"
       ],
-      "usesCleartextTraffic": true,
       "softwareKeyboardLayoutMode": "pan",
-      "edgeToEdgeEnabled": true,
       "package": "com.xianyu.ai"
     },
     "web": {

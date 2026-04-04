@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0a0a0f">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="闲鱼Bridge">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐟</text></svg>">
+    <title>闲鱼 Bridge</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #13131a;
+            --surface-2: #1a1a24;
+            --surface-3: #22222e;
+            --border: #2a2a38;
+            --text: #e8e8f0;
+            --text-dim: #8888a0;
+            --text-muted: #55556a;
+            --accent: #ff6a2f;
+            --accent-glow: rgba(255, 106, 47, 0.15);
+            --accent-2: #ffc53d;
+            --green: #22c55e;
+            --green-dim: rgba(34, 197, 94, 0.15);
+            --red: #ef4444;
+            --red-dim: rgba(239, 68, 68, 0.15);
+            --blue: #3b82f6;
+            --blue-dim: rgba(59, 130, 246, 0.15);
+            --radius: 12px;
+            --radius-sm: 8px;
+            --font: 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+            --tab-height: 56px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+        body::before {
+            content: '';
+            position: fixed;
+            top: -40%;
+            right: -20%;
+            width: 500px;
+            height: 500px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* === Desktop Sidebar === */
+        .sidebar {
+            display: none;
+            width: 220px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            flex-direction: column;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+        .sidebar-logo { padding: 20px 16px; border-bottom: 1px solid var(--border); }
+        .sidebar-logo h1 { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .sidebar-logo h1 span { color: var(--accent); font-size: 20px; }
+        .sidebar-logo p { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+        .sidebar-nav { flex: 1; padding: 8px 6px; }
+
+        @media (min-width: 769px) {
+            .sidebar { display: flex; }
+            .app { display: flex; }
+            .main { padding-bottom: 0; padding-top: 0; }
+            .mobile-header { display: none !important; }
+            .tab-bar { display: none !important; }
+        }
+
+        /* === Mobile Header === */
+        .mobile-header {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+        .mobile-header h1 { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .mobile-header h1 span { color: var(--accent); }
+        .mobile-header .status-chip {
+            font-size: 11px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: var(--green-dim);
+            color: var(--green);
+        }
+        .mobile-header .status-chip.offline { background: var(--red-dim); color: var(--red); }
+
+        @media (min-width: 769px) { .mobile-header { display: none; } }
+
+        /* === Bottom Tab Bar (Mobile) === */
+        .tab-bar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 50;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            display: flex;
+            padding-bottom: var(--safe-bottom);
+            height: calc(var(--tab-height) + var(--safe-bottom));
+        }
+        .tab-item {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            color: var(--text-muted);
+            font-size: 10px;
+            font-weight: 500;
+            text-decoration: none;
+            cursor: pointer;
+            border: none;
+            background: none;
+            transition: color 0.2s;
+            padding: 6px 0;
+        }
+        .tab-item .tab-icon { font-size: 22px; line-height: 1; }
+        .tab-item.active { color: var(--accent); }
+        .tab-item:active { opacity: 0.7; }
+
+        @media (min-width: 769px) { .tab-bar { display: none; } }
+
+        /* === Layout === */
+        .app { min-height: 100vh; min-height: 100dvh; position: relative; z-index: 1; }
+
+        .main {
+            flex: 1;
+            padding: 16px;
+            padding-bottom: calc(var(--tab-height) + var(--safe-bottom) + 16px);
+            overflow-y: auto;
+        }
+        @media (min-width: 769px) {
+            .main { padding: 24px 32px; }
+        }
+
+        /* === Nav Item (Desktop sidebar) === */
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 14px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            color: var(--text-dim);
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+        .nav-item:hover { color: var(--text); background: var(--surface-2); }
+        .nav-item.active { color: var(--accent); background: var(--accent-glow); }
+        .nav-item .icon { font-size: 16px; width: 22px; text-align: center; }
+
+        /* === Config Bar === */
+        .config-bar {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .config-bar input {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 12px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-family: var(--font);
+            outline: none;
+            flex: 1;
+            min-width: 120px;
+            max-width: 280px;
+        }
+        .config-bar input:focus { border-color: var(--accent); }
+        .config-bar input::placeholder { color: var(--text-muted); }
+
+        /* === Buttons === */
+        .btn {
+            padding: 8px 16px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s;
+            font-family: var(--font);
+            white-space: nowrap;
+        }
+        .btn:active { transform: scale(0.97); }
+        .btn:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn-sm { padding: 5px 12px; font-size: 12px; }
+        .btn-danger { color: var(--red); border-color: var(--red); }
+        .btn-danger:hover { background: var(--red-dim); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+        .card-header .card-title { font-size: 14px; font-weight: 600; }
+
+        /* === Cards === */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 16px;
+            margin-bottom: 12px;
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .card-title { font-size: 14px; font-weight: 600; }
+
+        /* === Stats Grid === */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        @media (min-width: 600px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px;
+            position: relative;
+            overflow: hidden;
+        }
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+        }
+        .stat-card.orange::after { background: var(--accent); }
+        .stat-card.green::after { background: var(--green); }
+        .stat-card.blue::after { background: var(--blue); }
+        .stat-card.yellow::after { background: var(--accent-2); }
+        .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.3px; margin-bottom: 4px; }
+        .stat-value { font-size: 24px; font-weight: 900; letter-spacing: -1px; }
+        .stat-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+        /* === Table === */
+        .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th {
+            text-align: left;
+            padding: 8px 10px;
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        td {
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        tr:hover td { background: var(--surface-2); }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .badge-green { background: var(--green-dim); color: var(--green); }
+        .badge-red { background: var(--red-dim); color: var(--red); }
+        .badge-blue { background: var(--blue-dim); color: var(--blue); }
+        .badge-orange { background: var(--accent-glow); color: var(--accent); }
+
+        /* === Chat === */
+        .chat-list { display: flex; flex-direction: column; gap: 6px; }
+        .chat-item {
+            display: flex;
+            gap: 10px;
+            padding: 10px;
+            border-radius: var(--radius-sm);
+            background: var(--surface-2);
+            transition: background 0.2s;
+        }
+        .chat-item:active { background: var(--surface-3); }
+        .chat-avatar {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 12px;
+            color: #fff;
+            flex-shrink: 0;
+        }
+        .chat-content { flex: 1; min-width: 0; }
+        .chat-name { font-size: 12px; font-weight: 600; }
+        .chat-text { font-size: 11px; color: var(--text-dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-time { font-size: 10px; color: var(--text-muted); white-space: nowrap; }
+
+        /* === Toggle === */
+        .toggle { position: relative; width: 44px; height: 24px; cursor: pointer; }
+        .toggle input { display: none; }
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: var(--surface-3);
+            border-radius: 24px;
+            transition: 0.3s;
+            border: 1px solid var(--border);
+        }
+        .toggle-slider::after {
+            content: '';
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: var(--text-dim);
+            transition: 0.3s;
+        }
+        .toggle input:checked + .toggle-slider { background: var(--accent); border-color: var(--accent); }
+        .toggle input:checked + .toggle-slider::after { transform: translateX(20px); background: #fff; }
+
+        /* === Modal === */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            align-items: flex-end;
+            justify-content: center;
+        }
+        .modal-overlay.show { display: flex; }
+        @media (min-width: 769px) { .modal-overlay.show { align-items: center; } }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius) var(--radius) 0 0;
+            padding: 20px;
+            width: 100%;
+            max-width: 500px;
+            max-height: 85vh;
+            overflow-y: auto;
+        }
+        @media (min-width: 769px) { .modal { border-radius: var(--radius); } }
+
+        .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 16px; }
+        .form-group { margin-bottom: 14px; }
+        .form-group label { display: block; font-size: 12px; color: var(--text-dim); margin-bottom: 4px; }
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: var(--radius-sm);
+            font-size: 14px;
+            font-family: var(--font);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus, .form-group textarea:focus { border-color: var(--accent); }
+        .form-group textarea { resize: vertical; min-height: 60px; }
+        .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+
+        /* === Toast === */
+        .toast {
+            position: fixed;
+            top: env(safe-area-inset-top, 16px);
+            left: 50%;
+            transform: translateX(-50%) translateY(-120%);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 10px 16px;
+            font-size: 13px;
+            z-index: 200;
+            transition: transform 0.3s ease;
+            max-width: 90vw;
+            text-align: center;
+        }
+        .toast.show { transform: translateX(-50%) translateY(16px); }
+        .toast.success { border-color: var(--green); }
+        .toast.error { border-color: var(--red); }
+
+        /* === Pages === */
+        .page { display: none; }
+        .page.active { display: block; }
+        .page-header { margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
+        .page-header h2 { font-size: 20px; font-weight: 700; }
+        .page-header .subtitle { color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+
+        /* === Scrollbar === */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .pulse { animation: pulse 2s infinite; }
+
+        /* === Settings inline === */
+        .setting-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .setting-row:last-child { border-bottom: none; }
+        .setting-label { font-size: 13px; font-weight: 500; }
+        .setting-desc { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Desktop Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-logo">
+                <h1><span>🐟</span> 闲鱼 Bridge</h1>
+                <p>AI 客服管理面板</p>
+            </div>
+            <div class="sidebar-nav">
+                <button class="nav-item active" data-page="dashboard"><span class="icon">📊</span> <span>仪表盘</span></button>
+                <button class="nav-item" data-page="messages"><span class="icon">💬</span> <span>消息</span></button>
+                <button class="nav-item" data-page="customers"><span class="icon">👥</span> <span>客户</span></button>
+                <button class="nav-item" data-page="products"><span class="icon">📦</span> <span>商品</span></button>
+                <button class="nav-item" data-page="accounts"><span class="icon">⚙️</span> <span>设置</span></button>
+                <button class="nav-item" data-page="events"><span class="icon">🔔</span> <span>事件</span></button>
+                <button class="nav-item" data-page="ai"><span class="icon">🤖</span> <span>AI配置</span></button>
+            </div>
+            <div class="sidebar-logo" style="border-top:1px solid var(--border);border-bottom:none">
+                <span style="font-size:11px;color:var(--text-dim)">v2.0 · ZeeLin</span>
+            </div>
+        </nav>
+
+        <!-- Mobile Header -->
+        <div class="mobile-header">
+            <h1><span>🐟</span> Bridge</h1>
+            <span class="status-chip offline" id="mobileStatus">未连接</span>
+        </div>
+
+        <!-- Main -->
+        <div class="main">
+            <!-- Config Bar (collapsible on mobile) -->
+            <details class="config-bar" id="configBar" style="background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px;margin-bottom:12px">
+                <summary style="font-size:13px;font-weight:600;cursor:pointer;margin-bottom:8px">连接配置</summary>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                    <input type="text" id="bridgeUrl" placeholder="Bridge URL" value="http://localhost:13000" style="flex:1;min-width:140px;max-width:240px">
+                    <input type="password" id="bridgeToken" placeholder="Token" style="flex:2;min-width:160px">
+                    <button class="btn btn-primary" onclick="connectBridge()">连接</button>
+                </div>
+            </details>
+
+            <!-- Dashboard -->
+            <div class="page active" id="page-dashboard">
+                <div class="page-header">
+                    <div><h2>仪表盘</h2><div class="subtitle">实时运营概览</div></div>
+                    <button class="btn btn-sm" onclick="refreshDashboard()">刷新</button>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card orange"><div class="stat-label">今日消息</div><div class="stat-value" id="stat-messages">--</div></div>
+                    <div class="stat-card green"><div class="stat-label">客户数</div><div class="stat-value" id="stat-customers">--</div></div>
+                    <div class="stat-card blue"><div class="stat-label">商品数</div><div class="stat-value" id="stat-products">--</div></div>
+                    <div class="stat-card yellow"><div class="stat-label">待处理</div><div class="stat-value" id="stat-pending">--</div></div>
+                </div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">最近消息</div></div>
+                    <div class="chat-list" id="recentMessages"><div style="color:var(--text-muted);text-align:center;padding:16px;font-size:13px">加载中...</div></div>
+                </div>
+            </div>
+
+            <!-- Messages -->
+            <div class="page" id="page-messages">
+                <div class="page-header"><div><h2>消息</h2><div class="subtitle">买家对话</div></div><button class="btn btn-sm" onclick="loadMessages()">刷新</button></div>
+                <div class="card"><div class="table-wrap"><table>
+                    <thead><tr><th>会话</th><th>买家</th><th>最新</th><th>数</th></tr></thead>
+                    <tbody id="conversationTable"><tr><td colspan="4" style="text-align:center;color:var(--text-muted)">加载中...</td></tr></tbody>
+                </table></div></div>
+            </div>
+
+            <!-- Customers -->
+            <div class="page" id="page-customers">
+                <div class="page-header"><div><h2>客户</h2><div class="subtitle">买家画像</div></div><button class="btn btn-sm" onclick="loadCustomers()">刷新</button></div>
+                <div class="card"><div class="table-wrap"><table>
+                    <thead><tr><th>ID</th><th>昵称</th><th>消息</th><th>标签</th></tr></thead>
+                    <tbody id="customerTable"><tr><td colspan="4" style="text-align:center;color:var(--text-muted)">加载中...</td></tr></tbody>
+                </table></div></div>
+            </div>
+
+            <!-- Products -->
+            <div class="page" id="page-products">
+                <div class="page-header"><div><h2>商品</h2><div class="subtitle">AI 知识库</div></div><button class="btn btn-primary btn-sm" onclick="showProductModal()">+ 添加</button></div>
+                <div class="card"><div class="table-wrap"><table>
+                    <thead><tr><th>商品</th><th>售价</th><th>知识库</th><th>操作</th></tr></thead>
+                    <tbody id="productTable"><tr><td colspan="4" style="text-align:center;color:var(--text-muted)">暂无商品</td></tr></tbody>
+                </table></div></div>
+            </div>
+
+            <!-- Accounts/Settings -->
+            <div class="page" id="page-accounts">
+                <div class="page-header"><div><h2>设置</h2></div></div>
+                <div class="card">
+                    <div class="card-header"><div class="card-title">账号</div><button class="btn btn-sm" onclick="loadAccounts()">刷新</button></div>
+                    <div class="table-wrap"><table>
+                        <thead><tr><th>昵称</th><th>状态</th><th>WS</th><th>操作</th></tr></thead>
+                        <tbody id="accountTable"><tr><td colspan="4" style="text-align:center;color:var(--text-muted)">加载中...</td></tr></tbody>
+                    </table></div>
+                </div>
+
+                <div id="bindSection" style="margin-top:12px;padding:14px;border-radius:var(--radius);display:flex;gap:8px;align-items:center">
+                    <button class="btn btn-primary" onclick="bindXianyuAccount()" style="flex:1;max-width:280px">绑定闲鱼账号</button>
+                    <button class="btn" onclick="refreshCookie()" id="refreshBtn" style="display:none">刷新 Cookie</button>
+                    <span id="bindStatus" style="font-size:12px;color:var(--text-muted)"></span>
+                </div>
+
+                <div class="card">
+                    <div class="card-title" style="margin-bottom:12px">策略配置</div>
+                    <div class="setting-row">
+                        <div><div class="setting-label">议价策略</div><div class="setting-desc">控制自动降价幅度</div></div>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <select id="strategySelect" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px" onchange="setStrategy()">
+                                <option value="gentle">温和</option><option value="aggressive">激进</option><option value="expert">专家</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="setting-row">
+                        <div><div class="setting-label">自动回复</div><div class="setting-desc">AI 自动回复买家消息</div></div>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <label class="toggle"><input type="checkbox" id="autoModeToggle" checked onchange="toggleAutoMode()"><span class="toggle-slider"></span></label>
+                            <span id="autoModeLabel" style="font-size:12px;color:var(--green)">自动</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Events -->
+            <div class="page" id="page-events">
+                <div class="page-header"><div><h2>待处理</h2><div class="subtitle">需要人工介入</div></div><button class="btn btn-sm" onclick="loadEvents()">刷新</button></div>
+                <div class="card"><div class="table-wrap"><table>
+                    <thead><tr><th>类型</th><th>内容</th><th>操作</th></tr></thead>
+                    <tbody id="eventTable"><tr><td colspan="3" style="text-align:center;color:var(--text-muted)">无待处理事件</td></tr></tbody>
+                </table></div></div>
+            </div>
+
+            <!-- AI Configuration -->
+            <div class="page" id="page-ai">
+                <div class="page-header"><div><h2>AI 配置</h2><div class="subtitle">大模型 & Prompt & 议价策略</div></div><button class="btn btn-sm" onclick="loadAIConfig()">刷新</button></div>
+
+                <div class="card">
+                    <div class="card-title" style="margin-bottom:12px">大模型配置</div>
+                    <div class="form-group">
+                        <label>快速选择模型平台</label>
+                        <select id="cfgPreset" onchange="applyLLMPreset()" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:10px;border-radius:var(--radius-sm);font-size:13px">
+                            <option value="">-- 选择平台或自定义 --</option>
+                            <option value="dashscope">阿里云百炼（通义千问 Qwen）</option>
+                            <option value="volcengine">火山引擎（豆包 Doubao）</option>
+                            <option value="zhipu">智谱 AI（ChatGLM）</option>
+                            <option value="moonshot">月之暗面（Kimi）</option>
+                            <option value="deepseek">DeepSeek（深度求索）</option>
+                            <option value="yi">零一万物（Yi）</option>
+                            <option value="minimax">MiniMax（海螺 AI）</option>
+                            <option value="baichuan">百川智能（Baichuan）</option>
+                            <option value="stepfun">阶跃星辰（Step）</option>
+                            <option value="custom">自定义（手动填写）</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>API Base URL</label><input id="cfgBaseUrl" placeholder="https://dashscope.aliyuncs.com/compatible-mode/v1"></div>
+                    <div class="form-group"><label>API Key</label><input id="cfgApiKey" type="password" placeholder="sk-xxx"></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                        <div class="form-group">
+                            <label>Fast Track 模型（快速回复）</label>
+                            <select id="cfgModelFastSelect" onchange="onFastModelSelect()" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:4px">
+                                <option value="">手动输入</option>
+                            </select>
+                            <input id="cfgModelFast" placeholder="qwen-flash">
+                        </div>
+                        <div class="form-group">
+                            <label>Deep Track 模型（深度分析）</label>
+                            <select id="cfgModelDeepSelect" onchange="onDeepModelSelect()" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:var(--radius-sm);font-size:13px;margin-bottom:4px">
+                                <option value="">手动输入</option>
+                            </select>
+                            <input id="cfgModelDeep" placeholder="qwen-plus">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary btn-sm" onclick="saveLLMConfig()" style="margin-top:8px">保存 LLM 配置</button>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">Prompt 模板管理</div>
+                        <div style="display:flex;gap:6px">
+                            <button class="btn btn-sm btn-primary" onclick="createNewPrompt()">+ 新建模板</button>
+                            <button class="btn btn-sm btn-danger" onclick="deletePrompt()">删除当前</button>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>选择模板</label>
+                        <select id="promptSelect" onchange="loadPromptContent()" style="width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:8px;border-radius:var(--radius-sm);font-size:13px">
+                            <option value="">-- 选择模板 --</option>
+                        </select>
+                    </div>
+                    <div id="promptDesc" style="font-size:11px;color:var(--text-muted);margin:-8px 0 8px;padding:0 2px"></div>
+                    <div class="form-group">
+                        <label>模板内容 <span style="color:var(--text-muted)">(支持 {variable} 占位符)</span></label>
+                        <textarea id="promptContent" style="min-height:240px;font-family:'Consolas','Monaco',monospace;font-size:12px;line-height:1.7;tab-size:4" placeholder="选择模板后加载..."></textarea>
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center">
+                        <button class="btn btn-primary btn-sm" onclick="savePromptContent()">保存模板</button>
+                        <span id="promptSaveHint" style="font-size:11px;color:var(--text-muted)"></span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">阶梯降价策略</div>
+                        <select id="negStrategySelect" onchange="loadNegotiationStrategy()" style="background:var(--surface-2);border:1px solid var(--border);color:var(--text);padding:6px 10px;border-radius:var(--radius-sm);font-size:13px">
+                            <option value="gentle">温和（最多降15%）</option>
+                            <option value="aggressive">激进（最多降25%）</option>
+                            <option value="expert">专家（最多降10%）</option>
+                        </select>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px">每轮议价自动降价 + 可选赠品加码，给买家逐步增加吸引力</div>
+                    <div id="negRoundsEditor"></div>
+                    <div style="display:flex;gap:8px;margin-top:10px">
+                        <button class="btn btn-sm" onclick="addNegRound()">+ 添加阶梯</button>
+                        <button class="btn btn-primary btn-sm" onclick="saveNegotiationStrategy()">保存策略</button>
+                    </div>
+                    <div style="margin-top:12px">
+                        <canvas id="negChart" height="120" style="width:100%;border-radius:var(--radius-sm);background:var(--surface-2)"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Tab Bar (Mobile) -->
+        <div class="tab-bar">
+            <button class="tab-item active" data-page="dashboard"><span class="tab-icon">📊</span>首页</button>
+            <button class="tab-item" data-page="messages"><span class="tab-icon">💬</span>消息</button>
+            <button class="tab-item" data-page="products"><span class="tab-icon">📦</span>商品</button>
+            <button class="tab-item" data-page="accounts"><span class="tab-icon">⚙️</span>设置</button>
+            <button class="tab-item" data-page="events"><span class="tab-icon">🔔</span>事件</button>
+            <button class="tab-item" data-page="ai"><span class="tab-icon">🤖</span>AI</button>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div class="modal-overlay" id="productModal">
+        <div class="modal">
+            <h3>添加商品</h3>
+            <input type="hidden" id="productEditId">
+            <div class="form-group"><label>商品标题</label><input id="pTitle" placeholder="如：Python 编程教程"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div class="form-group"><label>售价 (元)</label><input id="pPrice" type="number" placeholder="99"></div>
+                <div class="form-group"><label>成本价 (元)</label><input id="pCost" type="number" placeholder="30"></div>
+            </div>
+            <div class="form-group"><label>描述</label><textarea id="pDesc" placeholder="商品描述..."></textarea></div>
+            <div class="form-group"><label>AI 知识库</label><textarea id="pKnowledge" placeholder="给 AI 的回复参考信息"></textarea></div>
+            <div class="modal-actions">
+                <button class="btn" onclick="closeProductModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveProduct()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <!-- 风控恢复状态卡片（内嵌在设置页面） -->
+    <div id="recoveryStatusCard" style="display:none;background:#2a1a1a;border:1px solid #e74c3c;border-radius:10px;padding:16px;margin:10px 0">
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <span style="font-size:20px">⚠️</span>
+            <strong style="color:#e74c3c">WS 连接被风控拦截</strong>
+        </div>
+        <p style="color:var(--text-secondary);font-size:13px;margin:0 0 10px">阿里检测到异常请求，暂时阻止了连接。这不是账号问题，可通过以下方式恢复。</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button onclick="openRecoveryGuide(_riskAccountId)" style="padding:6px 14px;border-radius:6px;background:#e67e22;color:#fff;border:none;cursor:pointer;font-size:13px">🔧 手动恢复（30秒）</button>
+            <button onclick="startAutoRetry(_riskAccountId)" style="padding:6px 14px;border-radius:6px;background:var(--surface-3);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:13px">⏳ 等待自动恢复</button>
+        </div>
+        <p style="color:var(--text-muted);font-size:11px;margin:8px 0 0">自动恢复：系统每3分钟自动重试，风控解除后立即连接</p>
+    </div>
+
+    <!-- 恢复引导卡片 -->
+    <div id="recoveryGuide" style="display:none;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:20px;margin:10px 0">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+            <h3 style="margin:0;color:#e67e22">🔧 恢复 WS 连接</h3>
+            <button onclick="closeRecoveryGuide()" style="background:none;border:none;color:var(--text-muted);font-size:18px;cursor:pointer">✕</button>
+        </div>
+        <p class="recovery-status" style="color:var(--text);font-size:14px;margin:0 0 14px">点击下方按钮开始恢复：</p>
+        <div style="background:var(--surface-3);border-radius:8px;padding:14px;margin-bottom:14px">
+            <p style="margin:0 0 8px;font-weight:600;color:var(--text)">操作步骤（约30秒）</p>
+            <ol style="margin:0;padding-left:20px;line-height:2;color:var(--text-secondary);font-size:13px">
+                <li>点击 <b>「去闲鱼过验证码」</b> — 自动打开浏览器并刷新Cookie</li>
+                <li>如果弹出滑块 → <b>拖动完成验证</b>（没有则跳过）</li>
+                <li>回到管理面板 → 点击 <b>「重试连接」</b></li>
+            </ol>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
+            <button onclick="doRefreshCookie(_riskAccountId)" style="padding:8px 16px;border-radius:6px;background:#e67e22;color:#fff;border:none;cursor:pointer;font-weight:600">🌐 去闲鱼过验证码</button>
+            <button class="retry-btn" onclick="retryConnect(_riskAccountId)" style="display:none;padding:8px 16px;border-radius:6px;background:#27ae60;color:#fff;border:none;cursor:pointer;font-weight:600">🔄 重试连接</button>
+        </div>
+        <p style="color:var(--text-muted);font-size:11px;margin:8px 0 0">什么是WS连接？WS是系统与闲鱼服务器的实时消息通道，连接后才能收发买家消息。<br>风控通常几小时后自动解除，解除后「重试连接」即可成功。</p>
+    </div>
+
+    <script>
+        let BRIDGE_URL = '', TOKEN = '';
+        const headers = () => ({ 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' });
+
+        async function api(path, opts = {}) {
+            const res = await fetch(`${BRIDGE_URL}${path}`, { headers: headers(), ...opts });
+            if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+            return res.json();
+        }
+
+        function toast(msg, type = 'success') {
+            const el = document.getElementById('toast');
+            el.textContent = msg; el.className = `toast ${type} show`;
+            setTimeout(() => el.classList.remove('show'), 2500);
+        }
+
+        async function connectBridge() {
+            BRIDGE_URL = document.getElementById('bridgeUrl').value.replace(/\/$/, '');
+            TOKEN = document.getElementById('bridgeToken').value;
+            try {
+                await api('/health');
+                const ms = document.getElementById('mobileStatus');
+                ms.textContent = '在线'; ms.className = 'status-chip';
+                toast('连接成功');
+                refreshDashboard();
+                // Save connection
+                try { localStorage.setItem('bridge_cfg', JSON.stringify({ url: BRIDGE_URL, token: TOKEN })); } catch {}
+            } catch (e) {
+                const ms = document.getElementById('mobileStatus');
+                ms.textContent = '离线'; ms.className = 'status-chip offline';
+                toast('连接失败', 'error');
+            }
+        }
+
+        // Restore saved connection & auto-connect
+        const DEFAULT_URL = 'http://localhost:13000';
+        const DEFAULT_TOKEN = 'this-is-a-test-secret-key-for-dev-only-32chars-plus';
+        try {
+            const saved = JSON.parse(localStorage.getItem('bridge_cfg') || '{}');
+            const url = saved.url || DEFAULT_URL;
+            const token = saved.token || DEFAULT_TOKEN;
+            document.getElementById('bridgeUrl').value = url;
+            document.getElementById('bridgeToken').value = token;
+            // Auto-connect
+            BRIDGE_URL = url;
+            TOKEN = token;
+            fetch(`${BRIDGE_URL}/health`).then(r => {
+                if (r.ok) {
+                    const ms = document.getElementById('mobileStatus');
+                    if (ms) { ms.textContent = '在线'; ms.className = 'status-chip'; }
+                    refreshDashboard();
+                }
+            }).catch(() => {});
+        } catch {}
+
+        // Navigation (both desktop nav-items and mobile tab-items)
+        document.querySelectorAll('[data-page]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const page = btn.dataset.page;
+                document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+                document.querySelectorAll('.tab-item').forEach(b => b.classList.toggle('active', b.dataset.page === page));
+                document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
+                if (page === 'messages') loadMessages();
+                if (page === 'customers') loadCustomers();
+                if (page === 'products') loadProducts();
+                if (page === 'accounts') loadAccounts();
+                if (page === 'events') loadEvents();
+                if (page === 'ai') loadAIConfig();
+            });
+        });
+
+        async function getFirstAccountId() {
+            try { const a = await api('/api/accounts'); return a.accounts?.[0]?.id || ''; } catch { return ''; }
+        }
+
+        async function refreshDashboard() {
+            if (!BRIDGE_URL) return;
+            try {
+                const aid = await getFirstAccountId();
+                const [convs, products, events, allMsgs] = await Promise.all([
+                    api(`/api/conversations?account_id=${aid}`),
+                    api('/api/products'),
+                    api('/api/events/pending'),
+                    api('/api/messages?limit=200'),
+                ]);
+                const today = new Date().toISOString().split('T')[0];
+                const todayMsgs = (allMsgs.messages || []).filter(m => m.created_at?.startsWith(today));
+                document.getElementById('stat-messages').textContent = todayMsgs.length;
+                document.getElementById('stat-customers').textContent = (convs.conversations || []).length;
+                document.getElementById('stat-products').textContent = products.total || 0;
+                document.getElementById('stat-pending').textContent = events.total || 0;
+
+                const recent = await api('/api/messages?limit=8');
+                const cl = document.getElementById('recentMessages');
+                if (recent.messages?.length) {
+                    cl.innerHTML = recent.messages.map(m => `
+                        <div class="chat-item">
+                            <div class="chat-avatar" style="background:${m.direction === 'inbound' ? 'var(--blue)' : 'var(--accent)'}">
+                                ${m.direction === 'inbound' ? '买' : 'AI'}
+                            </div>
+                            <div class="chat-content">
+                                <div class="chat-name">${m.direction === 'inbound' ? '买家' : 'AI'} <span class="badge badge-${m.processing_track === 'fast' ? 'green' : m.processing_track === 'negotiation' ? 'orange' : 'blue'}">${m.processing_track || '--'}</span></div>
+                                <div class="chat-text">${m.content}</div>
+                            </div>
+                            <div class="chat-time">${m.created_at?.substring(11, 16) || ''}</div>
+                        </div>`).join('');
+                } else {
+                    cl.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:16px;font-size:13px">暂无消息</div>';
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        async function loadMessages() {
+            if (!BRIDGE_URL) return;
+            try {
+                const aid = await getFirstAccountId();
+                const data = await api(`/api/conversations?account_id=${aid}`);
+                const tb = document.getElementById('conversationTable');
+                if (data.conversations?.length) {
+                    tb.innerHTML = data.conversations.map(c => `<tr>
+                        <td style="font-family:monospace;font-size:11px">${c.conversation_id}</td>
+                        <td>${c.peer_user_id}</td>
+                        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.last_message || ''}</td>
+                        <td>${c.message_count}</td>
+                    </tr>`).join('');
+                } else { tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">暂无会话</td></tr>'; }
+            } catch (e) { toast('加载失败', 'error'); }
+        }
+
+        async function loadCustomers() {
+            if (!BRIDGE_URL) return;
+            try {
+                const aid = await getFirstAccountId();
+                const data = await api(`/api/customers?account_id=${aid}`);
+                const tb = document.getElementById('customerTable');
+                if (data.customers?.length) {
+                    tb.innerHTML = data.customers.map(c => `<tr>
+                        <td style="font-family:monospace;font-size:11px">${c.xianyu_user_id}</td>
+                        <td>${c.nickname || '-'}</td><td>${c.message_count || 0}</td>
+                        <td>${(c.tags || []).map(t => `<span class="badge badge-blue">${t}</span>`).join(' ') || '-'}</td>
+                    </tr>`).join('');
+                } else { tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">暂无客户</td></tr>'; }
+            } catch (e) { toast('加载失败', 'error'); }
+        }
+
+        async function loadProducts() {
+            if (!BRIDGE_URL) return;
+            try {
+                const data = await api('/api/products');
+                const tb = document.getElementById('productTable');
+                if (data.products?.length) {
+                    tb.innerHTML = data.products.map(p => `<tr>
+                        <td><strong>${p.title}</strong></td><td>¥${p.price || '-'}</td>
+                        <td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.knowledge || '-'}</td>
+                        <td><button class="btn btn-sm" onclick="editProduct('${p.id}')">编辑</button> <button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.id}')">删</button></td>
+                    </tr>`).join('');
+                } else { tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">暂无商品</td></tr>'; }
+            } catch (e) { toast('加载失败', 'error'); }
+        }
+
+        function showProductModal() {
+            document.getElementById('productEditId').value = '';
+            ['pTitle','pPrice','pCost','pDesc','pKnowledge'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('productModal').classList.add('show');
+        }
+        function closeProductModal() { document.getElementById('productModal').classList.remove('show'); }
+
+        async function saveProduct() {
+            const editId = document.getElementById('productEditId').value;
+            const body = {
+                account_id: await getFirstAccountId(),
+                title: document.getElementById('pTitle').value,
+                price: parseFloat(document.getElementById('pPrice').value) || null,
+                cost_price: parseFloat(document.getElementById('pCost').value) || null,
+                description: document.getElementById('pDesc').value,
+                knowledge: document.getElementById('pKnowledge').value,
+            };
+            try {
+                if (editId) await api(`/api/products/${editId}`, { method: 'PUT', body: JSON.stringify(body) });
+                else await api('/api/products', { method: 'POST', body: JSON.stringify(body) });
+                toast('保存成功'); closeProductModal(); loadProducts();
+            } catch (e) { toast('保存失败', 'error'); }
+        }
+
+        async function editProduct(id) {
+            const data = await api('/api/products');
+            const p = data.products?.find(x => x.id === id); if (!p) return;
+            document.getElementById('productEditId').value = id;
+            document.getElementById('pTitle').value = p.title || '';
+            document.getElementById('pPrice').value = p.price || '';
+            document.getElementById('pCost').value = p.cost_price || '';
+            document.getElementById('pDesc').value = p.description || '';
+            document.getElementById('pKnowledge').value = p.knowledge || '';
+            document.getElementById('productModal').classList.add('show');
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm('删除此商品？')) return;
+            try { await api(`/api/products/${id}`, { method: 'DELETE' }); toast('已删除'); loadProducts(); } catch (e) { toast('删除失败', 'error'); }
+        }
+
+        let _autoRetryTimer = null;
+        let _riskAccountId = '';  // 当前风控账号 ID
+
+        async function loadAccounts() {
+            if (!BRIDGE_URL) return;
+            try {
+                const data = await api('/api/accounts');
+                const tb = document.getElementById('accountTable');
+                if (data.accounts?.length) {
+                    // 记录风控账号 ID
+                    const riskAcct = data.accounts.find(a => a.last_error && (a.last_error.includes('RGV587') || a.last_error.includes('风控')));
+                    if (riskAcct) _riskAccountId = riskAcct.id;
+
+                    tb.innerHTML = data.accounts.map(a => {
+                        const isRisk = a.last_error && (a.last_error.includes('RGV587') || a.last_error.includes('风控'));
+                        const isOnline = a.connected;
+                        let statusHtml, wsHtml, actionHtml;
+
+                        if (isOnline) {
+                            statusHtml = '<span class="badge badge-green">✅ 运行中</span>';
+                            wsHtml = '<span class="badge badge-green">已连接</span>';
+                            actionHtml = `<button class="btn btn-sm btn-danger" onclick="stopAccount('${a.id}')">停止</button>`;
+                        } else if (isRisk) {
+                            statusHtml = '<span class="badge badge-red">⚠ 风控拦截</span>';
+                            wsHtml = '<span class="badge badge-red">离线</span>';
+                            actionHtml = `<button class="btn btn-sm" style="background:#e67e22" onclick="openRecoveryGuide('${a.id}')">🔧 恢复连接</button>`;
+                        } else {
+                            statusHtml = `<span class="badge badge-red">${a.status || '离线'}</span>`;
+                            wsHtml = '<span class="badge badge-red">离线</span>';
+                            actionHtml = `<button class="btn btn-sm" onclick="startAccount('${a.id}')">启动</button>`;
+                        }
+                        return `<tr>
+                            <td>${a.nickname || a.xianyu_id || '-'}</td>
+                            <td>${statusHtml}</td>
+                            <td>${wsHtml}</td>
+                            <td>${actionHtml}</td>
+                        </tr>`;
+                    }).join('');
+
+                    // 如果有风控拦截的账号，显示状态卡片
+                    const riskAccounts = data.accounts.filter(a => a.last_error && (a.last_error.includes('RGV587') || a.last_error.includes('风控')));
+                    const card = document.getElementById('recoveryStatusCard');
+                    if (card) {
+                        if (riskAccounts.length > 0 && !riskAccounts.some(a => a.connected)) {
+                            card.style.display = 'block';
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    }
+                } else { tb.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">无账号</td></tr>'; }
+            } catch (e) { toast('加载失败', 'error'); }
+        }
+
+        function openRecoveryGuide(accountId) {
+            // 显示恢复引导卡片（内嵌在页面中），而不是弹窗
+            const guide = document.getElementById('recoveryGuide');
+            if (guide) {
+                guide.dataset.accountId = accountId;
+                guide.style.display = 'block';
+            }
+            // 同时滚动到页面底部
+            guide.scrollIntoView({ behavior: 'smooth' });
+        }
+
+        
+        // 页面加载后检查是否有风控账号，自动启动自动重试
+        async function checkAndAutoRecover() {
+            try {
+                const data = await api('/api/accounts');
+                const riskAccount = data.accounts?.find(a => a.last_error && (a.last_error.includes('RGV587') || a.last_error.includes('风控')));
+                if (riskAccount && !riskAccount.connected) {
+                    const card = document.getElementById('recoveryStatusCard');
+                    if (card) card.style.display = 'block';
+                }
+            } catch (e) {}
+        }
+
+        // 初始加载时检查
+        setTimeout(checkAndAutoRecover, 2000);
+
+        function closeRecoveryGuide() {
+            const guide = document.getElementById('recoveryGuide');
+            if (guide) guide.style.display = 'none';
+        }
+
+        async function doRefreshCookie(accountId) {
+            accountId = accountId || _riskAccountId;
+            if (!accountId) { toast('无法获取账号ID，请刷新页面', 'error'); return; }
+            // 第一步：打开闲鱼 + 刷新Cookie
+            const guide = document.getElementById('recoveryGuide');
+            const statusEl = guide?.querySelector('.recovery-status');
+            const retryBtn = guide?.querySelector('.retry-btn');
+            if (statusEl) statusEl.textContent = '⏳ 正在打开浏览器并刷新Cookie...';
+            toast('正在打开浏览器，请在闲鱼页面过验证码后回来', 'info');
+            try {
+                // 只刷新Cookie，不自动重试启动
+                const cookieData = await api('/api/cookie/extract', { method: 'POST' });
+                if (cookieData.cookie) {
+                    await api(`/api/accounts/${accountId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ raw_cookie: cookieData.cookie })
+                    });
+                    if (statusEl) statusEl.textContent = '✅ Cookie 已刷新！点击下方「重试连接」按钮启动账号';
+                    if (retryBtn) retryBtn.style.display = 'inline-block';
+                    toast('Cookie 刷新成功');
+                } else {
+                    if (statusEl) statusEl.textContent = '⚠️ 未提取到Cookie，请确认浏览器已登录闲鱼';
+                    if (retryBtn) retryBtn.style.display = 'inline-block';
+                }
+            } catch (e) {
+                if (statusEl) statusEl.textContent = '⚠️ Cookie刷新失败: ' + (e.message || '').substring(0, 60);
+                if (retryBtn) retryBtn.style.display = 'inline-block';
+                toast('Cookie刷新失败', 'error');
+            }
+        }
+
+        async function retryConnect(accountId) {
+            accountId = accountId || _riskAccountId;
+            if (!accountId) { toast('无法获取账号ID', 'error'); return; }
+            const guide = document.getElementById('recoveryGuide');
+            const statusEl = guide?.querySelector('.recovery-status');
+            if (statusEl) statusEl.textContent = '⏳ 正在连接...';
+            toast('正在尝试启动账号...', 'info');
+            try {
+                await api(`/api/accounts/${accountId}/start`, { method: 'POST' });
+                toast('✅ 启动成功！WS已连接');
+                if (statusEl) statusEl.textContent = '✅ 连接成功！';
+                setTimeout(() => { closeRecoveryGuide(); loadAccounts(); }, 1500);
+            } catch (e) {
+                const msg = e.message || '';
+                if (msg.includes('RGV587') || msg.includes('风控') || msg.includes('429')) {
+                    if (statusEl) statusEl.textContent = '❌ 仍然被风控拦截。风控通常几小时后自动解除，已开启自动重试。';
+                    toast('仍然被风控拦截，系统将每3分钟自动重试', 'error');
+                    startAutoRetry(accountId);
+                } else {
+                    if (statusEl) statusEl.textContent = '❌ 启动失败: ' + msg.substring(0, 80);
+                    toast('启动失败: ' + msg, 'error');
+                }
+                loadAccounts();
+            }
+        }
+
+        function startAutoRetry(accountId) {
+            if (_autoRetryTimer) clearInterval(_autoRetryTimer);
+            // 每3分钟自动重试一次
+            _autoRetryTimer = setInterval(async () => {
+                try {
+                    await api(`/api/accounts/${accountId}/start`, { method: 'POST' });
+                    toast('✅ 自动恢复成功！');
+                    clearInterval(_autoRetryTimer);
+                    _autoRetryTimer = null;
+                    closeRecoveryGuide();
+                    loadAccounts();
+                } catch (e) {
+                    // 静默失败，继续等
+                    console.log('Auto-retry still blocked');
+                }
+            }, 3 * 60 * 1000);
+        }
+
+        async function stopAccount(id) {
+            try { await api(`/api/accounts/${id}/stop`, { method: 'POST' }); toast('已停止'); loadAccounts(); } catch (e) { toast('停止失败: ' + (e.message || ''), 'error'); }
+        }
+
+        async function startAccount(id) {
+            try { await api(`/api/accounts/${id}/start`, { method: 'POST' }); toast('启动成功'); loadAccounts(); } catch (e) { toast('启动失败: ' + (e.message || '未知错误'), 'error'); }
+        }
+
+        async function bindXianyuAccount() {
+            const btn = event.target.closest('button');
+            const origText = btn.textContent;
+            btn.disabled = true; btn.textContent = '提取 Cookie 中...';
+            document.getElementById('bindStatus').textContent = '正在从浏览器提取 Cookie...';
+            try {
+                // 调用后端提取 Cookie 接口
+                const cookieData = await api('/api/cookie/extract', { method: 'POST' });
+                if (!cookieData.cookie) { throw new Error('Cookie 提取为空'); }
+                document.getElementById('bindStatus').textContent = 'Cookie 提取成功，正在绑定账号...';
+                // 创建账号
+                const result = await api('/api/accounts', {
+                    method: 'POST',
+                    body: JSON.stringify({ raw_cookie: cookieData.cookie })
+                });
+                document.getElementById('bindStatus').textContent = `绑定成功：${result.nickname || result.xianyu_id}`;
+                document.getElementById('refreshBtn').style.display = '';
+                toast(`账号绑定成功：${result.nickname || result.xianyu_id}`);
+                loadAccounts();
+            } catch (e) {
+                document.getElementById('bindStatus').textContent = '绑定失败：' + (e.message || '请确认已登录闲鱼网页版');
+                toast('绑定失败: ' + (e.message || ''), 'error');
+            } finally {
+                btn.disabled = false; btn.textContent = origText;
+            }
+        }
+
+        async function refreshCookie() {
+            document.getElementById('bindStatus').textContent = '正在刷新 Cookie...';
+            try {
+                const cookieData = await api('/api/cookie/extract', { method: 'POST' });
+                if (!cookieData.cookie) { throw new Error('Cookie 提取为空'); }
+                // 获取第一个账号并更新
+                const accounts = await api('/api/accounts');
+                if (accounts.accounts?.length) {
+                    const aid = accounts.accounts[0].id;
+                    await api(`/api/accounts/${aid}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ raw_cookie: cookieData.cookie })
+                    });
+                    document.getElementById('bindStatus').textContent = 'Cookie 已刷新';
+                    toast('Cookie 刷新成功');
+                } else {
+                    document.getElementById('bindStatus').textContent = '无绑定账号';
+                }
+            } catch (e) {
+                document.getElementById('bindStatus').textContent = '刷新失败：' + (e.message || '');
+                toast('Cookie 刷新失败', 'error');
+            }
+        }
+
+        async function setStrategy() {
+            const strategy = document.getElementById('strategySelect').value;
+            const aid = await getFirstAccountId();
+            try {
+                await api('/api/settings/strategy', { method: 'POST', body: JSON.stringify({ account_id: aid, strategy }) });
+                toast('策略已更新');
+            } catch (e) { toast('设置失败: ' + e.message, 'error'); }
+        }
+
+        async function toggleAutoMode() {
+            const auto = document.getElementById('autoModeToggle').checked;
+            try {
+                await api('/api/mode/toggle', { method: 'POST', body: JSON.stringify({ mode: auto ? 'auto' : 'manual' }) });
+                document.getElementById('autoModeLabel').textContent = auto ? '自动' : '手动';
+                document.getElementById('autoModeLabel').style.color = auto ? 'var(--green)' : 'var(--accent-2)';
+                toast(`已切换${auto ? '自动' : '手动'}模式`);
+            } catch (e) { toast('切换失败', 'error'); }
+        }
+
+        async function loadEvents() {
+            if (!BRIDGE_URL) return;
+            try {
+                const data = await api('/api/events/pending');
+                const tb = document.getElementById('eventTable');
+                if (data.events?.length) {
+                    tb.innerHTML = data.events.map(e => {
+                        const p = JSON.parse(e.payload || '{}');
+                        return `<tr>
+                            <td><span class="badge badge-${e.event_type.includes('deep') ? 'orange' : 'blue'}">${e.event_type}</span></td>
+                            <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.content || p.message || ''}</td>
+                            <td><button class="btn btn-sm" onclick="resolveEvent('${e.id}')">已处理</button></td>
+                        </tr>`;
+                    }).join('');
+                } else { tb.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text-muted)">无待处理事件</td></tr>'; }
+            } catch (e) { toast('加载失败', 'error'); }
+        }
+
+        async function resolveEvent(id) {
+            try { await api(`/api/events/${id}/done`, { method: 'POST' }); toast('已处理'); loadEvents(); } catch (e) { toast('操作失败', 'error'); }
+        }
+
+        // Auto-refresh
+        setInterval(() => { if (BRIDGE_URL && TOKEN) refreshDashboard(); }, 30000);
+
+        // ========== AI Configuration ==========
+        let currentNegRounds = [];
+
+        // 国内主流模型预设
+        const LLM_PRESETS = {
+            dashscope: {
+                name: "阿里云百炼（通义千问）",
+                baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                models: {
+                    fast: [
+                        { id: "qwen-flash", desc: "Qwen-Flash（最快，免费额度大）" },
+                        { id: "qwen-turbo", desc: "Qwen-Turbo（快，性价比高）" },
+                    ],
+                    deep: [
+                        { id: "qwen-plus", desc: "Qwen-Plus（平衡）" },
+                        { id: "qwen-max", desc: "Qwen-Max（最强）" },
+                        { id: "qwen-long", desc: "Qwen-Long（超长上下文）" },
+                    ],
+                },
+            },
+            volcengine: {
+                name: "火山引擎（豆包）",
+                baseUrl: "https://ark.cn-beijing.volces.com/api/v3",
+                models: {
+                    fast: [
+                        { id: "doubao-1-5-lite-32k-250115", desc: "Doubao Lite（轻量快速）" },
+                        { id: "doubao-1-5-pro-32k-250115", desc: "Doubao Pro 32K" },
+                    ],
+                    deep: [
+                        { id: "doubao-1-5-pro-256k-250115", desc: "Doubao Pro 256K" },
+                        { id: "doubao-1-5-thinking-pro-250115", desc: "Doubao Thinking（推理增强）" },
+                    ],
+                },
+            },
+            zhipu: {
+                name: "智谱 AI（ChatGLM）",
+                baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+                models: {
+                    fast: [
+                        { id: "glm-4-flash", desc: "GLM-4-Flash（免费）" },
+                        { id: "glm-4-air", desc: "GLM-4-Air（轻量）" },
+                    ],
+                    deep: [
+                        { id: "glm-4-plus", desc: "GLM-4-Plus（增强）" },
+                        { id: "glm-4-long", desc: "GLM-4-Long（长上下文）" },
+                        { id: "glm-4", desc: "GLM-4（旗舰）" },
+                    ],
+                },
+            },
+            moonshot: {
+                name: "月之暗面（Kimi）",
+                baseUrl: "https://api.moonshot.cn/v1",
+                models: {
+                    fast: [{ id: "moonshot-v1-8k", desc: "Moonshot V1 8K" }],
+                    deep: [
+                        { id: "moonshot-v1-32k", desc: "Moonshot V1 32K" },
+                        { id: "moonshot-v1-128k", desc: "Moonshot V1 128K" },
+                    ],
+                },
+            },
+            deepseek: {
+                name: "DeepSeek（深度求索）",
+                baseUrl: "https://api.deepseek.com/v1",
+                models: {
+                    fast: [{ id: "deepseek-chat", desc: "DeepSeek-V3（通用）" }],
+                    deep: [
+                        { id: "deepseek-reasoner", desc: "DeepSeek-R1（推理增强）" },
+                        { id: "deepseek-chat", desc: "DeepSeek-V3" },
+                    ],
+                },
+            },
+            yi: {
+                name: "零一万物（Yi）",
+                baseUrl: "https://api.lingyiwanwu.com/v1",
+                models: {
+                    fast: [{ id: "yi-lightning", desc: "Yi-Lightning（快速）" }],
+                    deep: [
+                        { id: "yi-large", desc: "Yi-Large（旗舰）" },
+                        { id: "yi-vision-v2", desc: "Yi-Vision（多模态）" },
+                    ],
+                },
+            },
+            minimax: {
+                name: "MiniMax（海螺 AI）",
+                baseUrl: "https://api.minimax.chat/v1",
+                models: {
+                    fast: [{ id: "MiniMax-Text-01", desc: "MiniMax-Text-01" }],
+                    deep: [{ id: "MiniMax-Text-01", desc: "MiniMax-Text-01" }],
+                },
+            },
+            baichuan: {
+                name: "百川智能",
+                baseUrl: "https://api.baichuan-ai.com/v1",
+                models: {
+                    fast: [{ id: "Baichuan4-Turbo", desc: "Baichuan4 Turbo" }],
+                    deep: [{ id: "Baichuan4", desc: "Baichuan4（旗舰）" }],
+                },
+            },
+            stepfun: {
+                name: "阶跃星辰",
+                baseUrl: "https://api.stepfun.com/v1",
+                models: {
+                    fast: [{ id: "step-2-flash", desc: "Step-2 Flash（快速）" }],
+                    deep: [{ id: "step-2-16k", desc: "Step-2 16K" }],
+                },
+            },
+        };
+
+        function applyLLMPreset() {
+            const key = document.getElementById('cfgPreset').value;
+            if (!key || !LLM_PRESETS[key]) return;
+            const preset = LLM_PRESETS[key];
+            document.getElementById('cfgBaseUrl').value = preset.baseUrl;
+            // 填充模型下拉
+            const fastSel = document.getElementById('cfgModelFastSelect');
+            const deepSel = document.getElementById('cfgModelDeepSelect');
+            fastSel.innerHTML = '<option value="">手动输入</option>';
+            deepSel.innerHTML = '<option value="">手动输入</option>';
+            (preset.models.fast || []).forEach(m => {
+                fastSel.innerHTML += `<option value="${m.id}">${m.desc}</option>`;
+            });
+            (preset.models.deep || []).forEach(m => {
+                deepSel.innerHTML += `<option value="${m.id}">${m.desc}</option>`;
+            });
+            // 自动选第一个
+            if (preset.models.fast?.length) {
+                fastSel.value = preset.models.fast[0].id;
+                document.getElementById('cfgModelFast').value = preset.models.fast[0].id;
+            }
+            if (preset.models.deep?.length) {
+                deepSel.value = preset.models.deep[0].id;
+                document.getElementById('cfgModelDeep').value = preset.models.deep[0].id;
+            }
+        }
+
+        function onFastModelSelect() {
+            const v = document.getElementById('cfgModelFastSelect').value;
+            if (v) document.getElementById('cfgModelFast').value = v;
+        }
+        function onDeepModelSelect() {
+            const v = document.getElementById('cfgModelDeepSelect').value;
+            if (v) document.getElementById('cfgModelDeep').value = v;
+        }
+
+        async function loadAIConfig() {
+            if (!BRIDGE_URL) return;
+            try {
+                // LLM config
+                const llm = await api('/api/settings/llm');
+                document.getElementById('cfgBaseUrl').value = llm.llm_base_url || '';
+                document.getElementById('cfgApiKey').value = llm.llm_api_key || '';
+                document.getElementById('cfgModelFast').value = llm.llm_model_fast || '';
+                document.getElementById('cfgModelDeep').value = llm.llm_model_deep || '';
+
+                // Prompts
+                const prompts = await api('/api/prompts');
+                const sel = document.getElementById('promptSelect');
+                sel.innerHTML = '<option value="">-- 选择模板 --</option>';
+                const promptNames = Object.keys(prompts.prompts || {}).sort();
+                const builtIn = ['fast_reply', 'negotiate', 'tech_reply', 'classify'];
+                // 先显示内置模板
+                for (const name of builtIn) {
+                    if (promptNames.includes(name)) {
+                        const descs = { fast_reply: '通用回复', negotiate: '议价策略', tech_reply: '技术专家', classify: '意图分类' };
+                        sel.innerHTML += `<option value="${name}">${descs[name] || name} ${promptNames.includes(name) ? '' : '(空)'}</option>`;
+                    }
+                }
+                // 再显示自定义模板
+                for (const name of promptNames) {
+                    if (!builtIn.includes(name)) {
+                        sel.innerHTML += `<option value="${name}">${name} (自定义)</option>`;
+                    }
+                }
+
+                // Negotiation strategy
+                loadNegotiationStrategy();
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function saveLLMConfig() {
+            try {
+                await api('/api/settings/llm', { method: 'POST', body: JSON.stringify({
+                    llm_base_url: document.getElementById('cfgBaseUrl').value,
+                    llm_api_key: document.getElementById('cfgApiKey').value,
+                    llm_model_fast: document.getElementById('cfgModelFast').value,
+                    llm_model_deep: document.getElementById('cfgModelDeep').value,
+                })});
+                toast('LLM 配置已保存');
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        async function loadPromptContent() {
+            const name = document.getElementById('promptSelect').value;
+            if (!name) { document.getElementById('promptContent').value = ''; document.getElementById('promptDesc').textContent = ''; return; }
+            try {
+                const data = await api('/api/prompts');
+                const content = data.prompts[name] || '';
+                document.getElementById('promptContent').value = content;
+                // 显示模板描述
+                const descs = {
+                    fast_reply: '通用回复模板 — 所有非议价/技术/投诉消息使用',
+                    negotiate: '议价模板 — 买家砍价时使用，包含阶梯降价和赠品策略',
+                    tech_reply: '技术专家模板 — 买家问参数/对比/使用方法时使用',
+                    classify: '意图分类模板 — LLM 判断买家消息意图（仅在正则不确定时使用）',
+                };
+                document.getElementById('promptDesc').textContent = descs[name] || '自定义模板';
+                document.getElementById('promptSaveHint').textContent = '';
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function savePromptContent() {
+            const name = document.getElementById('promptSelect').value;
+            if (!name) { toast('请先选择模板', 'error'); return; }
+            try {
+                await api(`/api/prompts/${name}`, { method: 'PUT', body: JSON.stringify({
+                    content: document.getElementById('promptContent').value
+                })});
+                document.getElementById('promptSaveHint').textContent = '已保存 ✓';
+                setTimeout(() => { document.getElementById('promptSaveHint').textContent = ''; }, 3000);
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        async function createNewPrompt() {
+            const name = prompt('输入新模板名称（英文，如 greeting_reply）：');
+            if (!name || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) {
+                if (name) toast('名称只能用英文字母、数字和下划线', 'error');
+                return;
+            }
+            try {
+                await api(`/api/prompts/${name}`, { method: 'PUT', body: JSON.stringify({ content: '# 新模板\n\n请在这里编写 Prompt...' })});
+                toast(`模板 '${name}' 已创建`);
+                loadAIConfig();
+                // 自动选中新建的模板
+                setTimeout(() => {
+                    document.getElementById('promptSelect').value = name;
+                    loadPromptContent();
+                }, 500);
+            } catch (e) { toast('创建失败: ' + e.message, 'error'); }
+        }
+
+        async function deletePrompt() {
+            const name = document.getElementById('promptSelect').value;
+            if (!name) { toast('请先选择模板', 'error'); return; }
+            // 内置模板不允许删除
+            const builtIn = ['fast_reply', 'negotiate', 'tech_reply', 'classify'];
+            if (builtIn.includes(name)) { toast('内置模板不可删除', 'error'); return; }
+            if (!confirm(`确定删除模板 '${name}'？`)) return;
+            try {
+                await api(`/api/prompts/${name}`, { method: 'DELETE' });
+                toast(`模板 '${name}' 已删除`);
+                loadAIConfig();
+            } catch (e) { toast('删除失败: ' + e.message, 'error'); }
+        }
+
+        async function loadNegotiationStrategy() {
+            try {
+                const data = await api('/api/settings/negotiation');
+                const name = document.getElementById('negStrategySelect').value;
+                const rounds = data.strategies[name]?.rounds || [0.05, 0.08, 0.12, 0.15];
+                currentNegRounds = [...rounds];
+                renderNegRounds();
+                drawNegChart();
+            } catch (e) { toast('加载策略失败', 'error'); }
+        }
+
+        function renderNegRounds() {
+            const el = document.getElementById('negRoundsEditor');
+            el.innerHTML = currentNegRounds.map((r, i) => {
+                const discount = typeof r === 'object' ? r.discount : r;
+                const gift = typeof r === 'object' ? (r.gift || '') : '';
+                return `
+                <div style="background:var(--surface-2);border-radius:var(--radius-sm);padding:10px;margin-bottom:6px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+                        <span style="font-size:12px;font-weight:600;color:var(--accent)">第 ${i+1} 轮</span>
+                        <button class="btn btn-sm btn-danger" onclick="currentNegRounds.splice(${i},1);renderNegRounds();drawNegChart()">删除</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+                        <span style="font-size:11px;color:var(--text-muted);width:50px">降价</span>
+                        <input type="range" id="negDiscount_${i}" name="negDiscount_${i}" min="0" max="0.5" step="0.01" value="${discount}"
+                            style="flex:1" oninput="updateNegRound(${i},'discount',this.value);this.nextElementSibling.textContent=Math.round(this.value*100)+'%'">
+                        <span style="font-size:12px;width:36px;font-weight:600">${Math.round(discount*100)}%</span>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px">
+                        <span style="font-size:11px;color:var(--text-muted);width:50px">赠品</span>
+                        <input type="text" id="negGift_${i}" name="negGift_${i}" value="${gift}" placeholder="如：送数据线、包邮"
+                            style="flex:1;background:var(--surface-3);border:1px solid var(--border);color:var(--text);padding:5px 8px;border-radius:4px;font-size:12px"
+                            oninput="updateNegRound(${i},'gift',this.value)">
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function updateNegRound(index, field, value) {
+            if (!currentNegRounds[index]) currentNegRounds[index] = { discount: 0.05, gift: '' };
+            if (typeof currentNegRounds[index] === 'number') {
+                currentNegRounds[index] = { discount: currentNegRounds[index], gift: '' };
+            }
+            if (field === 'discount') {
+                currentNegRounds[index].discount = parseFloat(value);
+            } else {
+                currentNegRounds[index].gift = value;
+            }
+            drawNegChart();
+        }
+
+        function addNegRound() {
+            currentNegRounds.push({ discount: 0.05, gift: '' });
+            renderNegRounds();
+            drawNegChart();
+        }
+
+        async function saveNegotiationStrategy() {
+            const name = document.getElementById('negStrategySelect').value;
+            try {
+                await api('/api/settings/negotiation', { method: 'POST', body: JSON.stringify({
+                    strategy: name, rounds: currentNegRounds
+                })});
+                toast(`策略 '${name}' 已保存`);
+            } catch (e) { toast('保存失败', 'error'); }
+        }
+
+        function drawNegChart() {
+            const canvas = document.getElementById('negChart');
+            if (!canvas) return;
+            // 等待 canvas 可见后再绘制（页面切换时 offsetWidth 可能为 0）
+            if (canvas.offsetWidth === 0) {
+                requestAnimationFrame(drawNegChart);
+                return;
+            }
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width = canvas.offsetWidth * 2;
+            const h = canvas.height = 240;
+            ctx.clearRect(0, 0, w, h);
+            if (!currentNegRounds.length) return;
+
+            const maxVal = 0.5;
+            const barW = Math.min(60, (w - 40) / currentNegRounds.length - 10);
+            const startX = 30;
+            const chartH = h - 40;
+
+            // Grid lines
+            ctx.strokeStyle = '#2a2a38';
+            ctx.lineWidth = 1;
+            for (let i = 0; i <= 5; i++) {
+                const y = 20 + chartH * (1 - i/5);
+                ctx.beginPath(); ctx.moveTo(25, y); ctx.lineTo(w-10, y); ctx.stroke();
+                ctx.fillStyle = '#55556a'; ctx.font = '16px sans-serif';
+                ctx.fillText(`${i*10}%`, 0, y+4);
+            }
+
+            // Bars
+            currentNegRounds.forEach((val, i) => {
+                const x = startX + i * (barW + 10);
+                const barH = (val / maxVal) * chartH;
+                const y = 20 + chartH - barH;
+
+                // Gradient bar
+                const grad = ctx.createLinearGradient(x, y, x, 20 + chartH);
+                grad.addColorStop(0, '#ff6a2f');
+                grad.addColorStop(1, '#ff6a2f44');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(x, y, barW, barH, 4);
+                ctx.fill();
+
+                // Label
+                ctx.fillStyle = '#e8e8f0'; ctx.font = 'bold 14px sans-serif';
+                ctx.fillText(`${Math.round(val*100)}%`, x + barW/2 - 12, y - 6);
+                ctx.fillStyle = '#8888a0'; ctx.font = '12px sans-serif';
+                ctx.fillText(`第${i+1}轮`, x + barW/2 - 14, 20 + chartH + 16);
+            });
+        }
+
+        // Service Worker registration (PWA)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/static/sw.js').catch(() => {});
+        }
+    </script>
+</body>
+</html>

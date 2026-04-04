@@ -1,5 +1,5 @@
 export const API_BASE_URL =
-  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://localhost:13000/api/v1';
+  process.env.EXPO_PUBLIC_API_BASE_URL ?? 'http://192.168.3.106:13000/api/v1';
 
 export const API_ENDPOINTS = {
   // 原有端点

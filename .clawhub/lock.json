@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "skills": {
+    "zeelin-xianyu-auto-ops": {
+      "version": "1.0.1",
+      "installedAt": 1774661942393
+    },
+    "self-improving-agent": {
+      "version": "3.0.8",
+      "installedAt": 1774663743409
+    },
+    "proactive-agent": {
+      "version": "3.1.0",
+      "installedAt": 1774663803269
+    }
+  }
+}

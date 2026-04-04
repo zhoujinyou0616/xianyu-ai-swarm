@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from '@react-native-clipboard/clipboard';
 import { Button, Card, Chip, Divider, TextInput } from 'react-native-paper';
 import client from '../../api/client';
 import { useSession } from '../../context/SessionContext';
@@ -98,6 +99,24 @@ export default function BrowserAgentScreen() {
     }
   };
 
+  const handleCopyCommand = async (command: string) => {
+    try {
+      await Clipboard.setStringAsync(command);
+      Alert.alert('复制成功', '命令已复制到剪切板，可以直接在电脑终端粘贴执行');
+    } catch (error) {
+      Alert.alert('复制失败', '无法复制到剪切板，请手动复制');
+    }
+  };
+
+  const handleCopyPairCode = async (pairCode: string) => {
+    try {
+      await Clipboard.setStringAsync(pairCode);
+      Alert.alert('复制成功', `配对码 ${pairCode} 已复制到剪切板`);
+    } catch (error) {
+      Alert.alert('复制失败', '无法复制到剪切板，请手动复制');
+    }
+  };
+
   const pairingDevice = devices.find((device) => device.status === 'pairing');
   const serverOrigin = apiBaseUrl ? deriveServerOrigin(apiBaseUrl) : 'http://你的服务器:13000';
 
@@ -140,14 +159,20 @@ export default function BrowserAgentScreen() {
         <Card style={styles.codeCard}>
           <Card.Content>
             <Text style={styles.sectionTitle}>当前配对码</Text>
-            <Text style={styles.codeText}>{pairingDevice.pair_code}</Text>
+            <View style={styles.pairCodeBox} onTouchEnd={() => handleCopyPairCode(pairingDevice.pair_code ?? '')}>
+              <Text style={styles.codeText}>{pairingDevice.pair_code}</Text>
+              <Text style={styles.clickHint}>📋 点击复制配对码</Text>
+            </View>
             <Text style={styles.hintText}>
               在商家电脑上运行下面这条命令：
             </Text>
-            <View style={styles.commandBox}>
+            <View style={styles.commandBox} onTouchEnd={() => handleCopyCommand(
+              `python services/browser_agent/runner.py --api-base-url ${serverOrigin} --pair-code ${pairingDevice.pair_code}`
+            )}>
               <Text style={styles.commandText}>
                 {`python services/browser_agent/runner.py --api-base-url ${serverOrigin} --pair-code ${pairingDevice.pair_code}`}
               </Text>
+              <Text style={styles.clickHint}>📋 点击复制命令</Text>
             </View>
             <Text style={styles.metaText}>
               配对有效期：{pairingDevice.pair_code_expires_at ?? '约 10 分钟'}
@@ -286,14 +311,34 @@ const styles = StyleSheet.create({
     letterSpacing: 6,
     color: xianyuColors.primaryDeep,
   },
+  pairCodeBox: {
+    marginTop: 10,
+    padding: 16,
+    borderRadius: 16,
+    backgroundColor: '#FFF8E8',
+    borderWidth: 2,
+    borderColor: '#F4D9A6',
+    borderStyle: 'dashed',
+    alignItems: 'center',
+  },
   hintText: { marginTop: 14, color: xianyuColors.textMuted },
   commandBox: {
     marginTop: 10,
     padding: 12,
     borderRadius: 16,
     backgroundColor: '#2B2116',
+    borderWidth: 2,
+    borderColor: '#F4D9A6',
+    borderStyle: 'dashed',
   },
   commandText: { color: '#FFF3DC', fontSize: 12, lineHeight: 18 },
+  clickHint: {
+    color: '#F4D9A6',
+    fontSize: 11,
+    marginTop: 8,
+    textAlign: 'center',
+    fontWeight: '700',
+  },
   metaText: { marginTop: 10, color: xianyuColors.textMuted, fontSize: 12 },
   stepText: { marginTop: 8, color: xianyuColors.textMuted, lineHeight: 20 },
   deviceCard: {

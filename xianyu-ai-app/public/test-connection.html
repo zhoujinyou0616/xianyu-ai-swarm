@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>连接测试 - 闲鱼AI客服系统</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; max-width: 800px; margin: 50px auto; padding: 20px; background: #f5f5f5; }
+        .container { background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { color: #FF6B35; margin-bottom: 30px; }
+        .test-item { padding: 15px; margin: 10px 0; border-left: 4px solid #ddd; background: #f9f9f9; }
+        .success { border-left-color: #4CAF50; background: #f1f8f4; }
+        .error { border-left-color: #f44336; background: #fef1f1; }
+        .pending { border-left-color: #ff9800; background: #fff8f1; }
+        .status { font-weight: bold; }
+        .timestamp { color: #666; font-size: 0.9em; }
+        #results { margin-top: 20px; }
+        button { background: #FF6B35; color: white; border: none; padding: 12px 24px; border-radius: 4px; cursor: pointer; font-size: 16px; }
+        button:hover { background: #e55a2b; }
+        .log { font-family: 'Courier New', monospace; font-size: 0.85em; color: #333; margin-top: 5px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔗 闲鱼AI客服系统 - 连接测试</h1>
+        <button onclick="runAllTests()">🚀 开始测试</button>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://192.168.3.106:13000/api/v1';
+        let testResults = [];
+
+        function formatTime() {
+            return new Date().toLocaleTimeString('zh-CN');
+        }
+
+        function addTestResult(name, status, message, log = '') {
+            const div = document.createElement('div');
+            div.className = `test-item ${status}`;
+            div.innerHTML = `
+                <div class="status">${status === 'success' ? '✅' : status === 'error' ? '❌' : '⏳'} ${name}</div>
+                <div class="timestamp">${formatTime()}</div>
+                <div>${message}</div>
+                ${log ? `<div class="log">${log}</div>` : ''}
+            `;
+            document.getElementById('results').prepend(div);
+        }
+
+        async function testConnection(name, url, method = 'GET', body = null) {
+            try {
+                const options = {
+                    method,
+                    headers: { 'Content-Type': 'application/json' }
+                };
+                if (body) options.body = JSON.stringify(body);
+
+                const response = await fetch(url, options);
+                const data = await response.json();
+
+                return {
+                    success: response.ok || response.status === 401, // 401是预期的（未认证）
+                    status: response.status,
+                    data: data
+                };
+            } catch (error) {
+                return {
+                    success: false,
+                    error: error.message
+                };
+            }
+        }
+
+        async function runAllTests() {
+            document.getElementById('results').innerHTML = '<div class="test-item pending">开始测试...</div>';
+
+            // 测试1: 后端API可访问性
+            addTestResult('测试1: 后端API服务', 'pending', '正在连接...');
+            const test1 = await testConnection('API基础连接', `${API_BASE_URL}/config/public-settings`);
+            addTestResult('测试1: 后端API服务',
+                test1.success ? 'success' : 'error',
+                test1.success ? `连接成功 (HTTP ${test1.status})` : '连接失败',
+                test1.error || JSON.stringify(test1.data).substring(0, 100)
+            );
+
+            // 测试2: API文档
+            addTestResult('测试2: API文档页面', 'pending', '正在检查...');
+            try {
+                const docsResponse = await fetch('http://192.168.3.106:13000/docs');
+                addTestResult('测试2: API文档页面',
+                    docsResponse.ok ? 'success' : 'error',
+                    docsResponse.ok ? '文档可访问' : `HTTP ${docsResponse.status}`
+                );
+            } catch (error) {
+                addTestResult('测试2: API文档页面', 'error', `无法访问: ${error.message}`);
+            }
+
+            // 测试3: EXPO前端
+            addTestResult('测试3: EXPO前端服务', 'pending', '正在检查...');
+            try {
+                const frontendResponse = await fetch('http://127.0.0.1:13001');
+                addTestResult('测试3: EXPO前端服务',
+                    frontendResponse.ok ? 'success' : 'pending',
+                    frontendResponse.ok ? '前端服务正常' : '前端服务响应异常',
+                    `状态码: ${frontendResponse.status}`
+                );
+            } catch (error) {
+                addTestResult('测试3: EXPO前端服务', 'error', `无法访问: ${error.message}`);
+            }
+
+            // 测试4: 认证端点（预期返回401）
+            addTestResult('测试4: 认证系统', 'pending', '正在测试...');
+            const test4 = await testConnection('认证端点', `${API_BASE_URL}/auth/me`);
+            addTestResult('测试4: 认证系统',
+                test4.status === 401 ? 'success' : 'error',
+                test4.status === 401 ? '认证系统正常工作' : `意外状态码: ${test4.status}`,
+                test4.error || JSON.stringify(test4.data).substring(0, 100)
+            );
+
+            // 汇总
+            setTimeout(() => {
+                const summary = document.createElement('div');
+                summary.className = 'test-item success';
+                summary.innerHTML = `
+                    <div class="status">📊 测试完成 - ${formatTime()}</div>
+                    <div>所有核心服务连接测试已完成，请查看上方结果。</div>
+                    <div class="log">提示: 401错误是正常的，表示需要认证才能访问该端点。</div>
+                `;
+                document.getElementById('results').prepend(summary);
+            }, 500);
+        }
+
+        // 页面加载后自动测试
+        window.onload = () => {
+            console.log('页面加载完成，准备测试...');
+            console.log('API地址:', API_BASE_URL);
+        };
+    </script>
+</body>
+</html>

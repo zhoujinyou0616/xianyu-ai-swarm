@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>快速修复 - 配对码生成</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 { color: #FF6B35; margin-top: 0; }
+        .error { background: #fee; border-left: 4px solid #f44336; padding: 15px; margin: 15px 0; }
+        .fix { background: #e8f5e9; border-left: 4px solid #4caf50; padding: 15px; margin: 15px 0; }
+        button {
+            background: #FF6B35;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+            margin: 10px 0;
+        }
+        button:hover { background: #e55a2b; }
+        .step {
+            background: #f8f9fa;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #e83e8c;
+        }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>🔧 配对码生成修复</h1>
+
+        <div class="error">
+            <strong>❌ 问题：配对码生成失败</strong><br>
+            原因：API地址配置错误（192.168.1.23 → 127.0.0.1）
+        </div>
+
+        <button onclick="quickFix()">🚀 一键修复</button>
+        <button onclick="manualFix()">📋 手动修复步骤</button>
+
+        <div id="result"></div>
+
+        <div class="step">
+            <strong>📝 修复后操作：</strong>
+            <ol>
+                <li>返回应用: <a href="http://127.0.0.1:13001">http://127.0.0.1:13001</a></li>
+                <li>服务器地址填: <code>http://127.0.0.1:13000</code></li>
+                <li>账号: <code>admin</code> / 密码: <code>admin123</code></li>
+                <li>设置 → 浏览器执行器 → 生成配对码</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        function quickFix() {
+            // 清除所有相关存储
+            const keys = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (key.includes('api') || key.includes('token') || key.includes('auth') ||
+                    key.includes('session') || key.includes('baseUrl')) {
+                    keys.push(key);
+                }
+            }
+            keys.forEach(k => localStorage.removeItem(k));
+
+            document.getElementById('result').innerHTML =
+                '<div class="fix">✅ 已清除错误的API配置！<br>请点击下方链接返回应用重新登录。</div>';
+        }
+
+        function manualFix() {
+            document.getElementById('result').innerHTML = `
+                <div class="step">
+                    <strong>🔧 手动修复步骤：</strong><br><br>
+                    1. 按 F12 打开开发者工具<br>
+                    2. 切换到 "Application" 标签<br>
+                    3. 左侧找到 "Local Storage"<br>
+                    4. 点击 http://127.0.0.1:13001<br>
+                    5. 删除所有包含 api、token、auth 的项<br>
+                    6. 刷新页面重新登录
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

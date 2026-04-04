@@ -1,0 +1,1758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>闲鱼 Bridge 管理面板</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700;900&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #13131a;
+            --surface-2: #1a1a24;
+            --surface-3: #22222e;
+            --border: #2a2a38;
+            --text: #e8e8f0;
+            --text-dim: #8888a0;
+            --text-muted: #55556a;
+            --accent: #ff6a2f;
+            --accent-glow: rgba(255, 106, 47, 0.15);
+            --accent-2: #ffc53d;
+            --green: #22c55e;
+            --green-dim: rgba(34, 197, 94, 0.15);
+            --red: #ef4444;
+            --red-dim: rgba(239, 68, 68, 0.15);
+            --blue: #3b82f6;
+            --blue-dim: rgba(59, 130, 246, 0.15);
+            --radius: 12px;
+            --radius-sm: 8px;
+            --font: 'DM Sans', 'Noto Sans SC', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Background atmosphere */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            right: -20%;
+            width: 600px;
+            height: 600px;
+            background: radial-gradient(circle, var(--accent-glow) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Layout */
+        .app { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            position: sticky;
+            top: 0;
+            height: 100vh;
+        }
+
+        .sidebar-logo {
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-logo h1 {
+            font-size: 18px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .sidebar-logo h1 span {
+            color: var(--accent);
+            font-size: 22px;
+        }
+
+        .sidebar-logo p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .sidebar-nav { flex: 1; padding: 12px 8px; }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            color: var(--text-dim);
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.2s;
+            border: none;
+            background: none;
+            width: 100%;
+            text-align: left;
+        }
+
+        .nav-item:hover { color: var(--text); background: var(--surface-2); }
+        .nav-item.active { color: var(--accent); background: var(--accent-glow); }
+        .nav-item .icon { font-size: 18px; width: 24px; text-align: center; }
+
+        .sidebar-footer {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        .status-dot.online { background: var(--green); box-shadow: 0 0 8px var(--green); }
+        .status-dot.offline { background: var(--red); }
+
+        /* Main content */
+        .main { flex: 1; padding: 24px 32px; overflow-y: auto; }
+
+        .page-header {
+            margin-bottom: 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .page-header h2 {
+            font-size: 24px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .page-header .subtitle {
+            color: var(--text-muted);
+            font-size: 13px;
+            margin-top: 4px;
+        }
+
+        /* Config bar */
+        .config-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        .config-bar input {
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 8px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-family: var(--font);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .config-bar input:focus { border-color: var(--accent); }
+        .config-bar input::placeholder { color: var(--text-muted); }
+
+        .btn {
+            padding: 8px 18px;
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+            background: var(--surface-2);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: var(--font);
+        }
+        .btn:hover { border-color: var(--accent); color: var(--accent); }
+        .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+        .btn-primary:hover { opacity: 0.9; }
+        .btn-sm { padding: 5px 12px; font-size: 12px; }
+        .btn-danger { color: var(--red); border-color: var(--red); }
+        .btn-danger:hover { background: var(--red-dim); }
+
+        /* Cards */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+        }
+
+        /* Stats grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 20px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 2px;
+        }
+
+        .stat-card.orange::after { background: var(--accent); }
+        .stat-card.green::after { background: var(--green); }
+        .stat-card.blue::after { background: var(--blue); }
+        .stat-card.yellow::after { background: var(--accent-2); }
+
+        .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: 900;
+            letter-spacing: -1px;
+        }
+
+        .stat-sub { font-size: 12px; color: var(--text-dim); margin-top: 4px; }
+
+        /* Table */
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        th {
+            text-align: left;
+            padding: 10px 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        td {
+            padding: 12px 14px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+
+        tr:hover td { background: var(--surface-2); }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+
+        .badge-green { background: var(--green-dim); color: var(--green); }
+        .badge-red { background: var(--red-dim); color: var(--red); }
+        .badge-blue { background: var(--blue-dim); color: var(--blue); }
+        .badge-orange { background: var(--accent-glow); color: var(--accent); }
+
+        /* Chat bubbles */
+        .chat-list { display: flex; flex-direction: column; gap: 8px; }
+
+        .chat-item {
+            display: flex;
+            gap: 12px;
+            padding: 12px;
+            border-radius: var(--radius-sm);
+            background: var(--surface-2);
+            transition: background 0.2s;
+        }
+
+        .chat-item:hover { background: var(--surface-3); }
+
+        .chat-avatar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            color: #fff;
+            flex-shrink: 0;
+        }
+
+        .chat-content { flex: 1; min-width: 0; }
+        .chat-name { font-size: 13px; font-weight: 600; }
+        .chat-text { font-size: 12px; color: var(--text-dim); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .chat-time { font-size: 11px; color: var(--text-muted); white-space: nowrap; }
+
+        /* Toggle switch */
+        .toggle {
+            position: relative;
+            width: 44px; height: 24px;
+            cursor: pointer;
+        }
+
+        .toggle input { display: none; }
+
+        .toggle-slider {
+            position: absolute;
+            inset: 0;
+            background: var(--surface-3);
+            border-radius: 24px;
+            transition: 0.3s;
+            border: 1px solid var(--border);
+        }
+
+        .toggle-slider::after {
+            content: '';
+            position: absolute;
+            top: 3px; left: 3px;
+            width: 16px; height: 16px;
+            border-radius: 50%;
+            background: var(--text-dim);
+            transition: 0.3s;
+        }
+
+        .toggle input:checked + .toggle-slider {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .toggle input:checked + .toggle-slider::after {
+            transform: translateX(20px);
+            background: #fff;
+        }
+
+        /* Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.6);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal-overlay.show { display: flex; }
+
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 24px;
+            width: 500px;
+            max-width: 90vw;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 20px;
+        }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-size: 13px; color: var(--text-dim); margin-bottom: 6px; }
+
+        .form-group input, .form-group textarea, .form-group select {
+            width: 100%;
+            background: var(--surface-2);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 10px 14px;
+            border-radius: var(--radius-sm);
+            font-size: 13px;
+            font-family: var(--font);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-group input:focus, .form-group textarea:focus { border-color: var(--accent); }
+        .form-group textarea { resize: vertical; min-height: 80px; }
+
+        .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+        /* Toast */
+        .toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 12px 20px;
+            font-size: 13px;
+            z-index: 200;
+            transform: translateX(120%);
+            transition: transform 0.3s ease;
+            max-width: 400px;
+        }
+
+        .toast.show { transform: translateX(0); }
+        .toast.success { border-color: var(--green); }
+        .toast.error { border-color: var(--red); }
+
+        /* Page visibility */
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar { width: 60px; }
+            .sidebar .nav-item span:not(.icon) { display: none; }
+            .sidebar-logo p { display: none; }
+            .main { padding: 16px; }
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+        /* Pulse animation for live status */
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .pulse { animation: pulse 2s infinite; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Sidebar -->
+        <nav class="sidebar">
+            <div class="sidebar-logo">
+                <h1><span>🐟</span> 闲鱼 Bridge</h1>
+                <p>AI 客服管理面板 v2.0</p>
+            </div>
+            <div class="sidebar-nav">
+                <button class="nav-item active" data-page="dashboard">
+                    <span class="icon">📊</span> <span>仪表盘</span>
+                </button>
+                <button class="nav-item" data-page="messages">
+                    <span class="icon">💬</span> <span>消息中心</span>
+                </button>
+                <button class="nav-item" data-page="customers">
+                    <span class="icon">👥</span> <span>客户管理</span>
+                </button>
+                <button class="nav-item" data-page="products">
+                    <span class="icon">📦</span> <span>商品管理</span>
+                </button>
+                <button class="nav-item" data-page="accounts">
+                    <span class="icon">⚙️</span> <span>账号设置</span>
+                </button>
+                <button class="nav-item" data-page="ai-settings">
+                    <span class="icon">🤖</span> <span>AI 设置</span>
+                </button>
+                <button class="nav-item" data-page="events">
+                    <span class="icon">🔔</span> <span>待处理事件</span>
+                </button>
+            </div>
+            <div class="sidebar-footer">
+                <span class="status-dot online pulse" id="bridgeDot"></span>
+                <span id="bridgeStatus" style="font-size:12px;color:var(--text-dim)">Bridge 在线</span>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="main">
+            <!-- Config Bar -->
+            <div class="config-bar">
+                <input type="text" id="bridgeUrl" placeholder="Bridge URL" value="http://localhost:13000" style="width:200px">
+                <input type="password" id="bridgeToken" placeholder="Bearer Token" value="this-is-a-test-secret-key-for-dev-only-32chars-plus" style="width:300px">
+                <button class="btn btn-primary" onclick="connectBridge()">连接</button>
+                <span id="connStatus" style="font-size:12px;color:var(--text-muted)"></span>
+            </div>
+
+            <!-- Dashboard Page -->
+            <div class="page active" id="page-dashboard">
+                <div class="page-header">
+                    <div>
+                        <h2>仪表盘</h2>
+                        <div class="subtitle">实时运营数据概览</div>
+                    </div>
+                    <button class="btn" onclick="refreshDashboard()">刷新</button>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card orange">
+                        <div class="stat-label">今日消息</div>
+                        <div class="stat-value" id="stat-messages">--</div>
+                        <div class="stat-sub" id="stat-messages-sub"></div>
+                    </div>
+                    <div class="stat-card green">
+                        <div class="stat-label">活跃客户</div>
+                        <div class="stat-value" id="stat-customers">--</div>
+                    </div>
+                    <div class="stat-card blue">
+                        <div class="stat-label">在售商品</div>
+                        <div class="stat-value" id="stat-products">--</div>
+                    </div>
+                    <div class="stat-card yellow">
+                        <div class="stat-label">待处理</div>
+                        <div class="stat-value" id="stat-pending">--</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">最近消息</div>
+                    </div>
+                    <div class="chat-list" id="recentMessages">
+                        <div style="color:var(--text-muted);text-align:center;padding:20px">加载中...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages Page -->
+            <div class="page" id="page-messages">
+                <div class="page-header">
+                    <div>
+                        <h2>消息中心</h2>
+                        <div class="subtitle">查看所有买家对话</div>
+                    </div>
+                    <button class="btn" onclick="loadMessages()">刷新</button>
+                </div>
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>会话ID</th>
+                                    <th>买家ID</th>
+                                    <th>最新消息</th>
+                                    <th>消息数</th>
+                                    <th>时间</th>
+                                </tr>
+                            </thead>
+                            <tbody id="conversationTable">
+                                <tr><td colspan="5" style="text-align:center;color:var(--text-muted)">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Customers Page -->
+            <div class="page" id="page-customers">
+                <div class="page-header">
+                    <div>
+                        <h2>客户管理</h2>
+                        <div class="subtitle">买家画像和标签</div>
+                    </div>
+                    <button class="btn" onclick="loadCustomers()">刷新</button>
+                </div>
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>用户ID</th><th>昵称</th><th>消息数</th><th>标签</th><th>最后活跃</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="customerTable">
+                                <tr><td colspan="6" style="text-align:center;color:var(--text-muted)">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Products Page -->
+            <div class="page" id="page-products">
+                <div class="page-header">
+                    <div>
+                        <h2>商品管理</h2>
+                        <div class="subtitle">AI 回复的商品知识库</div>
+                    </div>
+                    <button class="btn btn-primary" onclick="showProductModal()">添加商品</button>
+                </div>
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>商品名</th><th>售价</th><th>成本价</th><th>描述</th><th>知识库</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="productTable">
+                                <tr><td colspan="6" style="text-align:center;color:var(--text-muted)">暂无商品，点击上方按钮添加</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Accounts Page -->
+            <div class="page" id="page-accounts">
+                <div class="page-header">
+                    <div>
+                        <h2>账号设置</h2>
+                        <div class="subtitle">闲鱼账号和策略配置</div>
+                    </div>
+                </div>
+                <!-- 浏览器登录状态 -->
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-header">
+                        <div class="card-title">🖥️ 浏览器登录状态</div>
+                        <button class="btn btn-sm" onclick="checkBrowserStatus()">检测</button>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:12px;padding:4px 0">
+                        <span id="browserStatusIcon" style="font-size:20px">⏳</span>
+                        <div>
+                            <div id="browserStatusText" style="font-size:14px">点击检测查看浏览器闲鱼登录状态</div>
+                            <div id="browserStatusHint" style="font-size:12px;color:var(--text-muted);margin-top:2px"></div>
+                        </div>
+                    </div>
+                    <div id="browserLoginGuide" style="display:none;background:var(--surface-3);border-radius:8px;padding:16px;margin-top:12px">
+                        <p style="margin:0 0 10px;font-weight:600;font-size:14px">📱 扫码登录闲鱼</p>
+                        <ol style="margin:0;padding-left:22px;line-height:2;color:var(--text-dim);font-size:13px">
+                            <li>点击「打开闲鱼网页」</li>
+                            <li>在浏览器中扫码登录</li>
+                            <li>回来点「重新检测」</li>
+                        </ol>
+                        <div style="display:flex;gap:10px;margin-top:12px">
+                            <button onclick="openGoofishPage()" style="padding:8px 16px;border-radius:8px;background:var(--accent);color:#fff;border:none;cursor:pointer;font-size:13px">🌐 打开闲鱼网页</button>
+                            <button onclick="checkBrowserStatus()" style="padding:8px 16px;border-radius:8px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:13px">🔄 重新检测</button>
+                        </div>
+                    </div>
+                    <div id="browserLoggedInActions" style="display:none;margin-top:12px">
+                        <button onclick="quickAddFromBrowser()" style="padding:8px 16px;border-radius:8px;background:#22c55e;color:#fff;border:none;cursor:pointer;font-weight:500;font-size:13px">✅ 一键添加账号（自动提取Cookie）</button>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">账号列表</div>
+                        <div style="display:flex;gap:8px">
+                            <button class="btn btn-primary btn-sm" onclick="startScanLogin()">📱 扫码添加</button>
+                            <button class="btn btn-sm" onclick="showAccountModal()">✋ 手动添加</button>
+                            <button class="btn btn-sm" onclick="loadAccounts()">刷新</button>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>ID</th><th>闲鱼ID</th><th>昵称</th><th>状态</th><th>模式</th><th>WS</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="accountTable">
+                                <tr><td colspan="7" style="text-align:center;color:var(--text-muted)">加载中...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-header">
+                        <div class="card-title">策略配置</div>
+                    </div>
+                    <div class="form-group">
+                        <label>议价策略</label>
+                        <select id="strategySelect" style="width:200px">
+                            <option value="gentle">温和 (最多降15%)</option>
+                            <option value="aggressive">激进 (最多降25%)</option>
+                            <option value="expert">专家 (最多降10%)</option>
+                        </select>
+                        <button class="btn btn-sm" onclick="setStrategy()" style="margin-left:10px">应用</button>
+                    </div>
+                    <div class="form-group" style="display:flex;align-items:center;gap:12px;margin-top:16px">
+                        <label style="margin:0">自动回复模式</label>
+                        <label class="toggle">
+                            <input type="checkbox" id="autoModeToggle" checked onchange="toggleAutoMode()">
+                            <span class="toggle-slider"></span>
+                        </label>
+                        <span id="autoModeLabel" style="font-size:13px;color:var(--green)">自动</span>
+                    </div>
+                </div>
+            </div>
+
+                <!-- Recovery Status Card (shown when risk control detected) -->
+            <div id="recoveryStatusCard" style="display:none;background:#2a1a1a;border:1px solid #e74c3c;border-radius:12px;padding:18px;margin-bottom:16px">
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+                    <span style="font-size:22px">⚠️</span>
+                    <strong style="color:#e74c3c;font-size:15px">WS 连接被风控拦截</strong>
+                </div>
+                <p style="color:var(--text-dim);font-size:13px;margin:0 0 12px">阿里检测到异常请求，暂时阻止了连接。这不是账号问题，可通过以下方式恢复。</p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button onclick="openRecoveryGuide()" style="padding:7px 16px;border-radius:8px;background:#e67e22;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:500">🔧 手动恢复（30秒）</button>
+                    <button onclick="startAutoRetry()" style="padding:7px 16px;border-radius:8px;background:var(--surface-3);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:13px">⏳ 等待自动恢复</button>
+                </div>
+                <p style="color:var(--text-muted);font-size:11px;margin:10px 0 0">自动恢复：系统每3分钟自动重试，风控解除后立即连接</p>
+            </div>
+
+            <!-- Recovery Guide Card -->
+            <div id="recoveryGuide" style="display:none;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:22px;margin-bottom:16px">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                    <h3 style="margin:0;color:#e67e22;font-size:16px">🔧 恢复 WS 连接</h3>
+                    <button onclick="closeRecoveryGuide()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer">✕</button>
+                </div>
+                <p class="recovery-status" style="color:var(--text);font-size:14px;margin:0 0 16px">点击下方按钮开始恢复：</p>
+                <div style="background:var(--surface-3);border-radius:8px;padding:16px;margin-bottom:16px">
+                    <p style="margin:0 0 10px;font-weight:600;color:var(--text)">操作步骤（约30秒）</p>
+                    <ol style="margin:0;padding-left:22px;line-height:2.2;color:var(--text-dim);font-size:13px">
+                        <li>点击 <b>「去闲鱼过验证码」</b> — 自动打开浏览器并刷新Cookie</li>
+                        <li>如果弹出滑块 → <b>拖动完成验证</b>（没有则跳过）</li>
+                        <li>回到管理面板 → 点击 <b>「重试连接」</b></li>
+                    </ol>
+                </div>
+                <div style="display:flex;gap:10px;justify-content:flex-end">
+                    <button class="retry-btn" onclick="retryConnect()" style="display:none;padding:9px 20px;border-radius:8px;background:#22c55e;color:#fff;border:none;cursor:pointer;font-weight:600;font-size:14px">🔄 重试连接</button>
+                    <button onclick="doRefreshCookie()" style="padding:9px 20px;border-radius:8px;background:#e67e22;color:#fff;border:none;cursor:pointer;font-weight:600;font-size:14px">🌐 去闲鱼过验证码</button>
+                </div>
+                <p style="color:var(--text-muted);font-size:11px;margin:12px 0 0">什么是WS连接？WS是系统与闲鱼服务器的实时消息通道，连接后才能收发买家消息。<br>风控通常几小时后自动解除，解除后「重试连接」即可成功。</p>
+            </div>
+
+            <!-- Events Page -->
+            
+            <!-- AI Settings Page -->
+            <div class="page" id="page-ai-settings">
+                <div class="page-header">
+                    <div>
+                        <h2>AI 设置</h2>
+                        <div class="subtitle">回复策略、LLM 配置、Prompt 模板</div>
+                    </div>
+                    <button class="btn" onclick="loadAISettings()">刷新</button>
+                </div>
+
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-header">
+                        <div class="card-title">🔄 回复模式</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:16px;padding:4px 0">
+                        <span id="currentModeLabel" style="font-size:14px">当前：<b>自动</b></span>
+                        <button class="btn btn-sm" id="modeToggleBtn" onclick="toggleMode()">切换为手动</button>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-header">
+                        <div class="card-title">📋 回复策略</div>
+                        <button class="btn btn-sm" onclick="saveStrategy()">保存</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:4px 0">
+                        <div class="form-group">
+                            <label>自动回复模式</label>
+                            <select id="strategyAutoMode" style="width:100%;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)">
+                                <option value="auto">全自动（AI 自动回复）</option>
+                                <option value="semi">半自动（AI 建议需确认）</option>
+                                <option value="manual">仅通知（不自动回复）</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>议价策略</label>
+                            <select id="strategyNegotiation" style="width:100%;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)">
+                                <option value="gentle">温和让步（最多降价 20%）</option>
+                                <option value="moderate">适中议价（最多降价 15%）</option>
+                                <option value="strict">坚守价格（最多降价 5%）</option>
+                                <option value="none">不接受议价</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>最低折扣比例（%）</label>
+                        <input id="strategyMinDiscount" type="number" min="50" max="100" value="80" style="width:120px;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)">
+                        <span style="font-size:12px;color:var(--text-muted);margin-left:8px">低于此比例自动转人工</span>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-header">
+                        <div class="card-title">🧠 LLM 配置</div>
+                        <button class="btn btn-sm" onclick="saveLLMSettings()">保存</button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:4px 0">
+                        <div class="form-group">
+                            <label>Provider</label>
+                            <select id="llmProvider" style="width:100%;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)">
+                                <option value="dashscope">DashScope (通义)</option>
+                                <option value="deepseek">DeepSeek</option>
+                                <option value="zhipu">智谱 (GLM)</option>
+                                <option value="moonshot">Moonshot (Kimi)</option>
+                                <option value="openai">OpenAI</option>
+                                <option value="custom">自定义</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>API Base URL</label>
+                            <input id="llmBaseUrl" style="width:100%;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)" placeholder="https://api.example.com/v1">
+                        </div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                        <div class="form-group">
+                            <label>API Key</label>
+                            <input id="llmApiKey" type="password" style="width:100%;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)" placeholder="sk-...">
+                        </div>
+                        <div class="form-group">
+                            <label>Model (快速)</label>
+                            <input id="llmModelFast" style="width:100%;padding:8px;border-radius:6px;background:var(--surface-2);color:var(--text);border:1px solid var(--border)" placeholder="model-name">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-bottom:16px">
+                    <div class="card-header" style="display:flex;justify-content:space-between;align-items:center">
+                        <div class="card-title">📝 Prompt 模板</div>
+                        <div style="display:flex;gap:8px">
+                            <button class="btn" style="font-size:12px;padding:4px 12px" onclick="showPromptVariables()">💡 变量参考</button>
+                            <button class="btn btn-primary" style="font-size:12px;padding:4px 12px" onclick="createPrompt()">+ 新建</button>
+                        </div>
+                    </div>
+                    <div id="promptList" style="padding:4px 0">
+                        <div style="color:var(--text-muted);text-align:center;padding:12px">加载中...</div>
+                    </div>
+                    <!-- 变量参考（默认隐藏） -->
+                    <div id="promptVarRef" style="display:none;background:var(--surface-3);border-radius:8px;padding:14px;margin:8px 0;font-size:12px;line-height:1.8;color:var(--text-dim)">
+                        <b style="color:var(--text)">通用变量：</b><br>
+                        <code>{buyer_message}</code> 买家消息 &nbsp;
+                        <code>{conversation_history}</code> 最近对话 &nbsp;
+                        <code>{customer_nickname}</code> 客户昵称 &nbsp;
+                        <code>{customer_tags}</code> 客户标签<br>
+                        <b style="color:var(--text)">商品变量：</b><br>
+                        <code>{product_title}</code> 商品名称 &nbsp;
+                        <code>{product_price}</code> 售价 &nbsp;
+                        <code>{product_description}</code> 描述 &nbsp;
+                        <code>{product_knowledge}</code> 知识库<br>
+                        <b style="color:var(--text)">议价专用：</b><br>
+                        <code>{listing_price}</code> 挂牌价 &nbsp;
+                        <code>{cost_price}</code> 成本价 &nbsp;
+                        <code>{floor_price}</code> 底线价 &nbsp;
+                        <code>{offered_price}</code> 买家出价 &nbsp;
+                        <code>{counter_price}</code> 建议报价 &nbsp;
+                        <code>{round}</code>/<code>{max_rounds}</code> 轮次 &nbsp;
+                        <code>{gift}</code> 赠品
+                    </div>
+                </div>
+            </div>
+
+            <div class="page" id="page-events">
+                <div class="page-header">
+                    <div>
+                        <h2>待处理事件</h2>
+                        <div class="subtitle">需要人工介入的消息</div>
+                    </div>
+                    <button class="btn" onclick="loadEvents()">刷新</button>
+                </div>
+                <div class="card">
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>类型</th><th>内容</th><th>时间</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="eventTable">
+                                <tr><td colspan="4" style="text-align:center;color:var(--text-muted)">无待处理事件</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Modal -->
+    <div class="modal-overlay" id="productModal">
+        <div class="modal">
+            <h3>添加商品</h3>
+            <input type="hidden" id="productEditId">
+            <div class="form-group"><label>商品标题</label><input id="pTitle" placeholder="如：Python 编程教程"></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+                <div class="form-group"><label>售价 (元)</label><input id="pPrice" type="number" placeholder="99"></div>
+                <div class="form-group"><label>成本价 (元)</label><input id="pCost" type="number" placeholder="30"></div>
+            </div>
+            <div class="form-group"><label>商品描述</label><textarea id="pDesc" placeholder="商品详细描述..."></textarea></div>
+            <div class="form-group"><label>AI 知识库</label><textarea id="pKnowledge" placeholder="给 AI 的回复参考信息，如常见问题答案、卖点等"></textarea></div>
+            <div class="modal-actions">
+                <button class="btn" onclick="closeProductModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveProduct()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div class="toast" id="toast"></div>
+
+        <!-- Account Modal (手动添加/编辑) -->
+    <div class="modal-overlay" id="accountModal">
+        <div class="modal">
+            <h3 id="accountModalTitle">添加账号</h3>
+            <input type="hidden" id="accountEditId">
+            <div class="form-group"><label>账号昵称（可选）</label><input id="aNickname" placeholder="如：金富wealthy"></div>
+            <div class="form-group"><label>Cookie</label><textarea id="aCookie" rows="6" placeholder="粘贴浏览器中提取的完整 Cookie 字符串"></textarea></div>
+            <div class="modal-actions">
+                <button class="btn" onclick="closeAccountModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveAccount()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scan Login Modal -->
+    <div class="modal-overlay" id="scanLoginModal">
+        <div class="modal" style="max-width:440px">
+            <h3>📱 扫码添加闲鱼账号</h3>
+            <div id="scanStep1" style="text-align:center;padding:20px 0">
+                <p style="font-size:14px;margin-bottom:16px">点击下方按钮，系统将打开无痕浏览器并跳转闲鱼登录页。</p>
+                <p style="font-size:13px;color:var(--text-dim);margin-bottom:20px">在打开的浏览器中扫码登录，系统会自动检测。</p>
+                <button class="btn btn-primary" onclick="doStartScanLogin()" style="padding:10px 30px;font-size:15px">🚀 打开浏览器扫码登录</button>
+            </div>
+            <div id="scanStep2" style="display:none;text-align:center;padding:20px 0">
+                <div style="font-size:40px;margin-bottom:12px">⏳</div>
+                <p id="scanStatusText" style="font-size:15px;margin-bottom:8px">等待扫码登录中...</p>
+                <p style="font-size:12px;color:var(--text-muted)">请在刚才打开的浏览器窗口中完成扫码登录</p>
+                <div style="margin-top:20px"><button class="btn" onclick="cancelScanLogin()">取消</button></div>
+            </div>
+            <div id="scanStep3" style="display:none;text-align:center;padding:20px 0">
+                <div style="font-size:40px;margin-bottom:12px">✅</div>
+                <p style="font-size:15px;margin-bottom:6px">登录成功！Cookie 已自动提取</p>
+                <p id="scanUserInfo" style="font-size:13px;color:var(--text-dim);margin-bottom:16px"></p>
+                <div style="display:flex;gap:10px;justify-content:center">
+                    <button class="btn btn-primary" onclick="confirmScanLogin()" style="padding:9px 24px">保存账号</button>
+                    <button class="btn" onclick="cancelScanLogin()">取消</button>
+                </div>
+            </div>
+            <div id="scanStepError" style="display:none;text-align:center;padding:20px 0">
+                <div style="font-size:40px;margin-bottom:12px">❌</div>
+                <p id="scanErrorText" style="font-size:14px;color:var(--red);margin-bottom:16px"></p>
+                <button class="btn" onclick="closeScanLoginModal()">关闭</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+        // ===== State =====
+        let BRIDGE_URL = '';
+        let TOKEN = '';
+        let _riskAccountId = '';
+        let _autoRetryTimer = null;
+        const headers = () => ({ 'Authorization': `Bearer ${TOKEN}`, 'Content-Type': 'application/json' });
+        const ACCOUNT_ID = () => document.getElementById('accountSelect')?.value || '';
+
+        // ===== API Helpers =====
+        async function api(path, opts = {}) {
+            const url = `${BRIDGE_URL}${path}`;
+            const res = await fetch(url, { headers: headers(), ...opts });
+            if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+            return res.json();
+        }
+
+        // ===== Toast =====
+        function toast(msg, type = 'success') {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.className = `toast ${type} show`;
+            setTimeout(() => el.classList.remove('show'), 3000);
+        }
+
+        // ===== Connect =====
+        // Auto-connect on page load
+        (async function autoConnect() {
+            const urlEl = document.getElementById('bridgeUrl');
+            const tokenEl = document.getElementById('bridgeToken');
+            const saved = localStorage.getItem('bridge_config');
+            if (saved) { try { const cfg = JSON.parse(saved); if(cfg.url) urlEl.value=cfg.url; if(cfg.token) tokenEl.value=cfg.token; } catch(e){} }
+            const url = urlEl.value.trim();
+            const token = tokenEl.value.trim();
+            if (url && token) {
+                BRIDGE_URL = url; TOKEN = token;
+                try {
+                    await api('/health');
+                    document.getElementById('connStatus').textContent = '已连接';
+                    document.getElementById('connStatus').style.color = 'var(--green)';
+                    document.getElementById('bridgeDot').className = 'status-dot online pulse';
+                    document.getElementById('bridgeStatus').textContent = 'Bridge 在线';
+                    refreshDashboard();
+                } catch(e) {}
+            }
+        })();
+
+        async function connectBridge() {
+            localStorage.setItem('bridge_config', JSON.stringify({ url: BRIDGE_URL, token: TOKEN }));
+            BRIDGE_URL = document.getElementById('bridgeUrl').value.replace(/\/$/, '');
+            TOKEN = document.getElementById('bridgeToken').value;
+            try {
+                await api('/health');
+                document.getElementById('connStatus').textContent = '已连接';
+                document.getElementById('connStatus').style.color = 'var(--green)';
+                document.getElementById('bridgeDot').className = 'status-dot online pulse';
+                document.getElementById('bridgeStatus').textContent = 'Bridge 在线';
+                toast('连接成功');
+                refreshDashboard();
+            } catch (e) {
+                document.getElementById('connStatus').textContent = '连接失败: ' + e.message;
+                document.getElementById('connStatus').style.color = 'var(--red)';
+                document.getElementById('bridgeDot').className = 'status-dot offline';
+                document.getElementById('bridgeStatus').textContent = 'Bridge 离线';
+                toast('连接失败: ' + e.message, 'error');
+            }
+        }
+
+        // ===== Navigation =====
+        document.querySelectorAll('.nav-item').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                const page = btn.dataset.page;
+                document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+                document.getElementById(`page-${page}`).classList.add('active');
+                // Auto-load data
+                if (page === 'messages') loadMessages();
+                if (page === 'customers') loadCustomers();
+                if (page === 'products') loadProducts();
+                if (page === 'accounts') { loadAccounts(); checkBrowserStatus(); }
+                if (page === 'ai-settings') loadAISettings();
+                if (page === 'events') loadEvents();
+            });
+        });
+
+        // ===== Dashboard =====
+        async function refreshDashboard() {
+            if (!BRIDGE_URL) return;
+            try {
+                // Stats
+                const msgs = await api('/api/messages?limit=1');
+                const convs = await api('/api/conversations?account_id=' + (await getFirstAccountId()));
+                const products = await api('/api/products');
+                const events = await api('/api/events/pending');
+
+                const today = new Date().toISOString().split('T')[0];
+                const allMsgs = await api('/api/messages?limit=200');
+                const todayMsgs = (allMsgs.messages || []).filter(m => m.created_at && m.created_at.startsWith(today));
+
+                document.getElementById('stat-messages').textContent = todayMsgs.length;
+                document.getElementById('stat-customers').textContent = (convs.conversations || []).length;
+                document.getElementById('stat-products').textContent = products.total || 0;
+                document.getElementById('stat-pending').textContent = events.total || 0;
+
+                // Recent messages
+                const recent = await api('/api/messages?limit=10');
+                const chatList = document.getElementById('recentMessages');
+                if (recent.messages && recent.messages.length > 0) {
+                    chatList.innerHTML = recent.messages.slice(0, 8).map(m => `
+                        <div class="chat-item">
+                            <div class="chat-avatar" style="background:${m.direction === 'inbound' ? 'var(--blue)' : 'var(--accent)'}">
+                                ${m.direction === 'inbound' ? '买' : 'AI'}
+                            </div>
+                            <div class="chat-content">
+                                <div class="chat-name">${m.direction === 'inbound' ? '买家' : 'AI回复'} <span class="badge badge-${m.processing_track === 'fast' ? 'green' : m.processing_track === 'negotiation' ? 'orange' : 'blue'}">${m.processing_track || '--'}</span></div>
+                                <div class="chat-text">${m.content}</div>
+                            </div>
+                            <div class="chat-time">${m.created_at ? m.created_at.substring(11, 16) : ''}</div>
+                        </div>
+                    `).join('');
+                } else {
+                    chatList.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:20px">暂无消息</div>';
+                }
+            } catch (e) {
+                console.error('Dashboard refresh error:', e);
+            }
+        }
+
+        async function getFirstAccountId() {
+            try {
+                const accs = await api('/api/accounts');
+                return (accs.accounts && accs.accounts[0] && accs.accounts[0].id) || '';
+            } catch { return ''; }
+        }
+
+        // ===== Messages =====
+        async function loadMessages() {
+            if (!BRIDGE_URL) return;
+            try {
+                const aid = await getFirstAccountId();
+                const data = await api(`/api/conversations?account_id=${aid}`);
+                const tbody = document.getElementById('conversationTable');
+                if (data.conversations && data.conversations.length > 0) {
+                    tbody.innerHTML = data.conversations.map(c => `
+                        <tr>
+                            <td style="font-family:monospace;font-size:12px">${c.conversation_id}</td>
+                            <td>${c.peer_user_id}</td>
+                            <td style="max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.last_message || ''}</td>
+                            <td>${c.message_count}</td>
+                            <td style="color:var(--text-muted)">${c.last_message_at ? c.last_message_at.substring(11, 16) : ''}</td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">暂无会话</td></tr>';
+                }
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        // ===== Customers =====
+        async function loadCustomers() {
+            if (!BRIDGE_URL) return;
+            try {
+                const aid = await getFirstAccountId();
+                const data = await api(`/api/customers?account_id=${aid}`);
+                const tbody = document.getElementById('customerTable');
+                if (data.customers && data.customers.length > 0) {
+                    tbody.innerHTML = data.customers.map(c => `
+                        <tr>
+                            <td style="font-family:monospace">${c.xianyu_user_id}</td>
+                            <td>${c.nickname || '-'}</td>
+                            <td>${c.message_count || 0}</td>
+                            <td>${(c.tags || []).map(t => `<span class="badge badge-blue">${t}</span>`).join(' ') || '-'}</td>
+                            <td style="color:var(--text-muted)">${c.last_active_at ? c.last_active_at.substring(5, 16) : '-'}</td>
+                            <td><button class="btn btn-sm" onclick="editCustomer('${c.id}')">编辑</button></td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">暂无客户</td></tr>';
+                }
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        function editCustomer(id) { toast('客户编辑功能开发中'); }
+
+        // ===== Products =====
+        async function loadProducts() {
+            if (!BRIDGE_URL) return;
+            try {
+                const data = await api('/api/products');
+                const tbody = document.getElementById('productTable');
+                if (data.products && data.products.length > 0) {
+                    tbody.innerHTML = data.products.map(p => `
+                        <tr>
+                            <td><strong>${p.title}</strong></td>
+                            <td>¥${p.price || '-'}</td>
+                            <td>¥${p.cost_price || '-'}</td>
+                            <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.description || '-'}</td>
+                            <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.knowledge || '-'}</td>
+                            <td>
+                                <button class="btn btn-sm" onclick="editProduct('${p.id}')">编辑</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.id}')">删除</button>
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">暂无商品</td></tr>';
+                }
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        function showProductModal() {
+            document.getElementById('productEditId').value = '';
+            document.getElementById('pTitle').value = '';
+            document.getElementById('pPrice').value = '';
+            document.getElementById('pCost').value = '';
+            document.getElementById('pDesc').value = '';
+            document.getElementById('pKnowledge').value = '';
+            document.getElementById('productModal').classList.add('show');
+        }
+
+        function closeProductModal() { document.getElementById('productModal').classList.remove('show'); }
+
+        async function saveProduct() {
+            const editId = document.getElementById('productEditId').value;
+            const body = {
+                account_id: await getFirstAccountId(),
+                title: document.getElementById('pTitle').value,
+                price: parseFloat(document.getElementById('pPrice').value) || null,
+                cost_price: parseFloat(document.getElementById('pCost').value) || null,
+                description: document.getElementById('pDesc').value,
+                knowledge: document.getElementById('pKnowledge').value,
+            };
+            try {
+                if (editId) {
+                    await api(`/api/products/${editId}`, { method: 'PUT', body: JSON.stringify(body) });
+                } else {
+                    await api('/api/products', { method: 'POST', body: JSON.stringify(body) });
+                }
+                toast('商品保存成功');
+                closeProductModal();
+                loadProducts();
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        async function editProduct(id) {
+            try {
+                const data = await api('/api/products');
+                const p = data.products.find(x => x.id === id);
+                if (!p) return;
+                document.getElementById('productEditId').value = id;
+                document.getElementById('pTitle').value = p.title || '';
+                document.getElementById('pPrice').value = p.price || '';
+                document.getElementById('pCost').value = p.cost_price || '';
+                document.getElementById('pDesc').value = p.description || '';
+                document.getElementById('pKnowledge').value = p.knowledge || '';
+                document.getElementById('productModal').classList.add('show');
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function deleteProduct(id) {
+            if (!confirm('确定删除此商品？')) return;
+            try {
+                await api(`/api/products/${id}`, { method: 'DELETE' });
+                toast('已删除');
+                loadProducts();
+            } catch (e) { toast('删除失败: ' + e.message, 'error'); }
+        }
+
+        // ===== Accounts =====
+        async function loadAccounts() {
+            if (!BRIDGE_URL) return;
+            try {
+                const data = await api('/api/accounts');
+                const tbody = document.getElementById('accountTable');
+                // Detect risk control
+                const riskAcct = (data.accounts || []).find(a => a.last_error && (a.last_error.includes('RGV587') || a.last_error.includes('风控')));
+                _riskAccountId = riskAcct ? riskAcct.id : _riskAccountId;
+                const recoveryCard = document.getElementById('recoveryStatusCard');
+                if (riskAcct && !riskAcct.connected) {
+                    recoveryCard.style.display = 'block';
+                } else {
+                    recoveryCard.style.display = 'none';
+                }
+
+                if (data.accounts && data.accounts.length > 0) {
+                    tbody.innerHTML = data.accounts.map(a => {
+                        const isRisk = a.last_error && (a.last_error.includes('RGV587') || a.last_error.includes('风控'));
+                        let statusBadge = `<span class="badge badge-${a.status === 'active' ? 'green' : 'red'}">${a.status}</span>`;
+                        let wsBadge = a.connected ? '<span class="badge badge-green">已连接</span>' : '<span class="badge badge-red">未连接</span>';
+                        let actions = '';
+
+                        if (a.connected) {
+                            actions = `<button class="btn btn-sm" onclick="stopAccount('${a.id}')">停止</button> <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${(a.nickname||'').replace(/'/g,"\\'")}')">编辑</button>`;
+                        } else if (isRisk) {
+                            statusBadge = '<span class="badge badge-red">⚠ 风控拦截</span>';
+                            actions = `<button class="btn btn-sm" style="background:#e67e22;border-color:#e67e22;color:#fff" onclick="openRecoveryGuide()">🔧 恢复连接</button> <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${(a.nickname||'').replace(/'/g,"\\'")}')">编辑</button>`;
+                        } else {
+                            statusBadge = `<span class="badge badge-${a.status === 'active' ? 'green' : 'red'}">${a.status}</span>`;
+                            actions = `
+                                <button class="btn btn-sm" onclick="startAccount('${a.id}')">启动</button>
+                                <button class="btn btn-sm" onclick="stopAccount('${a.id}')">停止</button>
+                                <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${(a.nickname||'').replace(/'/g,"\\'")}')">编辑</button>`;
+                        }
+                        return `
+                        <tr>
+                            <td style="font-family:monospace;font-size:11px">${a.id.substring(0, 12)}...</td>
+                            <td>${a.xianyu_id || '-'}</td>
+                            <td>${a.nickname || '-'}</td>
+                            <td>${statusBadge}</td>
+                            <td>${a.auto_mode || 'auto'}</td>
+                            <td>${wsBadge}</td>
+                            <td>${actions}</td>
+                        </tr>`;
+                    }).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">无账号</td></tr>';
+                }
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function startAccount(id) {
+            toast('已发送启动指令...', 'success');
+            try { await api(`/api/accounts/${id}/start`, { method: 'POST' }); } catch (e) { /* async fire-and-forget */ }
+            // Poll for result (6 times x 5s = 30s)
+            let pollCount = 0;
+            const pollTimer = setInterval(async () => {
+                pollCount++;
+                try {
+                    const data = await api('/api/accounts');
+                    const acct = (data.accounts || []).find(a => a.id === id);
+                    if (acct && acct.connected) {
+                        clearInterval(pollTimer);
+                        toast('✅ 启动成功，WS 已连接');
+                        loadAccounts();
+                        return;
+                    }
+                    if (pollCount >= 6) {
+                        clearInterval(pollTimer);
+                        const lastErr = (acct && acct.last_error) || '';
+                        if (lastErr.includes('RGV587') || lastErr.includes('风控')) {
+                            toast('风控拦截，已显示恢复引导', 'error');
+                        } else {
+                            toast('启动未完成，请查看状态', 'error');
+                        }
+                        loadAccounts();
+                    }
+                } catch (e) { if (pollCount >= 6) clearInterval(pollTimer); }
+            }, 5000);
+        }
+
+        async function stopAccount(id) {
+            try { await api(`/api/accounts/${id}/stop`, { method: 'POST' }); toast('已停止'); loadAccounts(); }
+            catch (e) { toast('停止失败: ' + e.message, 'error'); }
+        }
+
+        // ===== Risk Control Recovery =====
+        function openRecoveryGuide() {
+            const guide = document.getElementById('recoveryGuide');
+            if (guide) { guide.style.display = 'block'; guide.scrollIntoView({ behavior: 'smooth' }); }
+        }
+
+        function closeRecoveryGuide() {
+            const guide = document.getElementById('recoveryGuide');
+            if (guide) guide.style.display = 'none';
+        }
+
+        async function doRefreshCookie() {
+            if (!_riskAccountId) { toast('无法获取账号ID', 'error'); return; }
+            const guide = document.getElementById('recoveryGuide');
+            const statusEl = guide ? guide.querySelector('.recovery-status') : null;
+            const retryBtn = guide ? guide.querySelector('.retry-btn') : null;
+            if (statusEl) statusEl.textContent = '⏳ 正在打开浏览器并刷新Cookie...';
+            toast('正在刷新Cookie...', 'success');
+            try {
+                const cookieData = await api('/api/cookie/extract', { method: 'POST' });
+                if (cookieData.cookie) {
+                    await api(`/api/accounts/${_riskAccountId}`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ raw_cookie: cookieData.cookie })
+                    });
+                    if (statusEl) statusEl.textContent = '✅ Cookie 已刷新！点击「重试连接」';
+                    if (retryBtn) retryBtn.style.display = 'inline-block';
+                    toast('Cookie 刷新成功');
+                } else {
+                    if (statusEl) statusEl.textContent = '⚠️ 未提取到Cookie，请确认浏览器已登录闲鱼';
+                    if (retryBtn) retryBtn.style.display = 'inline-block';
+                }
+            } catch (e) {
+                if (statusEl) statusEl.textContent = '⚠️ Cookie刷新失败: ' + (e.message || '').substring(0, 60);
+                if (retryBtn) retryBtn.style.display = 'inline-block';
+                toast('Cookie刷新失败', 'error');
+            }
+        }
+
+        async function retryConnect() {
+            if (!_riskAccountId) { toast('无法获取账号ID', 'error'); return; }
+            const guide = document.getElementById('recoveryGuide');
+            const statusEl = guide ? guide.querySelector('.recovery-status') : null;
+            if (statusEl) statusEl.textContent = '⏳ 正在连接...';
+            toast('正在尝试启动...', 'success');
+            try { await api(`/api/accounts/${_riskAccountId}/start`, { method: 'POST' }); } catch (e) { /* async */ }
+            let pollCount = 0;
+            const pollTimer = setInterval(async () => {
+                pollCount++;
+                try {
+                    const data = await api('/api/accounts');
+                    const acct = (data.accounts || []).find(a => a.id === _riskAccountId);
+                    if (acct && acct.connected) {
+                        clearInterval(pollTimer);
+                        toast('✅ 连接成功！');
+                        if (statusEl) statusEl.textContent = '✅ 连接成功！';
+                        setTimeout(() => { closeRecoveryGuide(); loadAccounts(); }, 1000);
+                        return;
+                    }
+                    if (pollCount >= 6) {
+                        clearInterval(pollTimer);
+                        const lastErr = (acct && acct.last_error) || '';
+                        if (lastErr.includes('RGV587') || lastErr.includes('风控')) {
+                            if (statusEl) statusEl.textContent = '❌ 仍然被风控拦截。已开启自动重试（每3分钟）。';
+                            startAutoRetry();
+                        } else {
+                            if (statusEl) statusEl.textContent = '⚠️ 连接未完成: ' + lastErr.substring(0, 80);
+                        }
+                        loadAccounts();
+                    }
+                } catch (e) { if (pollCount >= 6) clearInterval(pollTimer); }
+            }, 5000);
+        }
+
+        function startAutoRetry() {
+            if (_autoRetryTimer) clearInterval(_autoRetryTimer);
+            _autoRetryTimer = setInterval(async () => {
+                try {
+                    await api(`/api/accounts/${_riskAccountId}/start`, { method: 'POST' });
+                    await new Promise(r => setTimeout(r, 30000));
+                    const data = await api('/api/accounts');
+                    const acct = (data.accounts || []).find(a => a.id === _riskAccountId);
+                    if (acct && acct.connected) {
+                        clearInterval(_autoRetryTimer);
+                        _autoRetryTimer = null;
+                        toast('✅ 自动恢复成功！');
+                        closeRecoveryGuide();
+                        loadAccounts();
+                    }
+                } catch (e) { /* silent */ }
+            }, 3 * 60 * 1000);
+        }
+
+        // ===== Strategy =====
+        async function setStrategy() {
+            const strategy = document.getElementById('strategySelect').value;
+            try {
+                await api('/api/settings/strategy', { method: 'POST', body: JSON.stringify({ strategy }) });
+                toast(`策略已切换为: ${strategy}`);
+            } catch (e) { toast('设置失败: ' + e.message, 'error'); }
+        }
+
+        async function toggleAutoMode() {
+            const auto = document.getElementById('autoModeToggle').checked;
+            try {
+                await api('/api/mode/toggle', { method: 'POST', body: JSON.stringify({ mode: auto ? 'auto' : 'manual' }) });
+                document.getElementById('autoModeLabel').textContent = auto ? '自动' : '手动';
+                document.getElementById('autoModeLabel').style.color = auto ? 'var(--green)' : 'var(--accent-2)';
+                toast(`已切换为${auto ? '自动' : '手动'}模式`);
+            } catch (e) { toast('切换失败: ' + e.message, 'error'); }
+        }
+
+        // ===== Events =====
+        async function loadEvents() {
+            if (!BRIDGE_URL) return;
+            try {
+                const data = await api('/api/events/pending');
+                const tbody = document.getElementById('eventTable');
+                if (data.events && data.events.length > 0) {
+                    tbody.innerHTML = data.events.map(e => {
+                        const payload = JSON.parse(e.payload || '{}');
+                        return `
+                        <tr>
+                            <td><span class="badge badge-${e.event_type.includes('deep') ? 'orange' : e.event_type.includes('cookie') ? 'red' : 'blue'}">${e.event_type}</span></td>
+                            <td style="max-width:300px">${payload.content || payload.message || JSON.stringify(payload).substring(0, 100)}</td>
+                            <td style="color:var(--text-muted)">${e.created_at ? e.created_at.substring(5, 16) : '-'}</td>
+                            <td>
+                                <button class="btn btn-sm" onclick="resolveEvent('${e.id}')">已处理</button>
+                                <button class="btn btn-sm btn-primary" onclick="replyEvent('${e.id}', '${payload.conversation_id || ''}', '${payload.peer_user_id || ''}')">回复</button>
+                            </td>
+                        </tr>`;
+                    }).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--text-muted)">无待处理事件</td></tr>';
+                }
+            } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function resolveEvent(id) {
+            try { await api(`/api/events/${id}/done`, { method: 'POST' }); toast('已标记处理'); loadEvents(); }
+            catch (e) { toast('操作失败: ' + e.message, 'error'); }
+        }
+
+        function replyEvent(id, convId, peerId) {
+            const reply = prompt('输入回复内容:');
+            if (!reply) return;
+            api(`/api/events/${id}/reply`, {
+                method: 'POST',
+                body: JSON.stringify({ reply_text: reply }),
+            }).then(() => { toast('已回复'); loadEvents(); })
+              .catch(e => toast('回复失败: ' + e.message, 'error'));
+        }
+
+        // ===== Browser Login Status =====
+        async function checkBrowserStatus() {
+            const icon = document.getElementById('browserStatusIcon');
+            const text = document.getElementById('browserStatusText');
+            const hint = document.getElementById('browserStatusHint');
+            const guide = document.getElementById('browserLoginGuide');
+            const actions = document.getElementById('browserLoggedInActions');
+            if (icon) icon.textContent = '⏳';
+            if (text) text.textContent = '正在检测浏览器登录状态...';
+            if (hint) hint.textContent = '';
+            if (guide) guide.style.display = 'none';
+            if (actions) actions.style.display = 'none';
+            try {
+                const data = await api('/api/browser/status');
+                if (!data.browser_available) {
+                    if (icon) icon.textContent = '❌';
+                    if (text) text.textContent = '浏览器未启动或无法连接';
+                    if (guide) guide.style.display = 'block';
+                } else if (!data.logged_in) {
+                    if (icon) icon.textContent = '⚠️';
+                    if (text) text.textContent = '浏览器已启动，但闲鱼未登录';
+                    if (guide) guide.style.display = 'block';
+                } else {
+                    if (icon) icon.textContent = '✅';
+                    if (text) text.textContent = '浏览器已登录闲鱼';
+                    if (hint) hint.textContent = '可直接添加账号（自动提取Cookie）';
+                    if (actions) actions.style.display = 'block';
+                }
+            } catch (e) {
+                if (icon) icon.textContent = '❌';
+                if (text) text.textContent = '检测失败: ' + (e.message || '').substring(0, 60);
+            }
+        }
+
+        function openGoofishPage() {
+            try { window.open('https://www.goofish.com', '_blank'); } catch (e) {}
+            toast('已在新标签页打开闲鱼，请扫码登录后回来点「重新检测」');
+        }
+
+        async function quickAddFromBrowser() {
+            toast('正在从浏览器提取 Cookie...');
+            try {
+                const cookieData = await api('/api/cookie/extract', { method: 'POST' });
+                if (!cookieData.cookie) { toast('提取 Cookie 失败', 'error'); return; }
+                await api('/api/accounts', { method: 'POST', body: JSON.stringify({ raw_cookie: cookieData.cookie }) });
+                toast('✅ 账号添加成功！');
+                loadAccounts();
+            } catch (e) { toast('添加失败: ' + (e.message || '').substring(0, 80), 'error'); }
+        }
+
+        // ===== Account Modal (手动添加/编辑) =====
+        function showAccountModal(editId, nickname) {
+            document.getElementById('accountEditId').value = editId || '';
+            document.getElementById('accountModalTitle').textContent = editId ? '编辑账号' : '添加账号';
+            document.getElementById('aNickname').value = nickname || '';
+            document.getElementById('aCookie').value = '';
+            document.getElementById('accountModal').classList.add('show');
+        }
+        function closeAccountModal() { document.getElementById('accountModal').classList.remove('show'); }
+
+        async function saveAccount() {
+            const editId = document.getElementById('accountEditId').value;
+            const nickname = document.getElementById('aNickname').value.trim();
+            const cookie = document.getElementById('aCookie').value.trim();
+            try {
+                if (editId) {
+                    if (!cookie && !nickname) { toast('请至少填写一项', 'error'); return; }
+                    const body = {};
+                    if (nickname) body.nickname = nickname;
+                    if (cookie) body.raw_cookie = cookie;
+                    await api(`/api/accounts/${editId}`, { method: 'PUT', body: JSON.stringify(body) });
+                    toast('账号已更新');
+                } else {
+                    if (!cookie) { toast('请粘贴 Cookie', 'error'); return; }
+                    await api('/api/accounts', { method: 'POST', body: JSON.stringify({ raw_cookie: cookie, nickname: nickname || null }) });
+                    toast('账号添加成功');
+                }
+                closeAccountModal();
+                loadAccounts();
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        // ===== Scan Login =====
+        let _scanSessionId = null;
+        let _scanPollTimer = null;
+
+        function startScanLogin() {
+            _scanSessionId = null;
+            document.getElementById('scanStep1').style.display = '';
+            document.getElementById('scanStep2').style.display = 'none';
+            document.getElementById('scanStep3').style.display = 'none';
+            document.getElementById('scanStepError').style.display = 'none';
+            document.getElementById('scanLoginModal').classList.add('show');
+        }
+        function closeScanLoginModal() {
+            if (_scanPollTimer) { clearInterval(_scanPollTimer); _scanPollTimer = null; }
+            document.getElementById('scanLoginModal').classList.remove('show');
+            _scanSessionId = null;
+        }
+
+        async function doStartScanLogin() {
+            document.getElementById('scanStep1').style.display = 'none';
+            document.getElementById('scanStep2').style.display = '';
+            document.getElementById('scanStatusText').textContent = '正在启动浏览器...';
+            try {
+                const data = await api('/api/scan-login/start', { method: 'POST' });
+                _scanSessionId = data.session_id;
+                document.getElementById('scanStatusText').textContent = '等待扫码登录中...';
+                _scanPollTimer = setInterval(pollScanStatus, 2000);
+            } catch (e) {
+                document.getElementById('scanStep2').style.display = 'none';
+                document.getElementById('scanStepError').style.display = '';
+                document.getElementById('scanErrorText').textContent = '启动浏览器失败: ' + (e.message || '').substring(0, 100);
+            }
+        }
+
+        async function pollScanStatus() {
+            if (!_scanSessionId) return;
+            try {
+                const data = await api(`/api/scan-login/${_scanSessionId}/status`);
+                if (data.status === 'logged_in') {
+                    clearInterval(_scanPollTimer); _scanPollTimer = null;
+                    document.getElementById('scanStep2').style.display = 'none';
+                    document.getElementById('scanStep3').style.display = '';
+                    toast('✅ 检测到登录成功！');
+                } else if (data.status === 'error') {
+                    clearInterval(_scanPollTimer); _scanPollTimer = null;
+                    document.getElementById('scanStep2').style.display = 'none';
+                    document.getElementById('scanStepError').style.display = '';
+                    document.getElementById('scanErrorText').textContent = data.error || '登录过程出错';
+                }
+            } catch (e) { /* ignore */ }
+        }
+
+        async function confirmScanLogin() {
+            if (!_scanSessionId) return;
+            toast('正在保存账号...');
+            try {
+                const data = await api(`/api/scan-login/${_scanSessionId}/confirm`, { method: 'POST' });
+                toast(`✅ 账号「${data.nickname || data.xianyu_id || ''}」添加成功！`);
+                closeScanLoginModal();
+                loadAccounts();
+            } catch (e) { toast('保存失败: ' + (e.message || '').substring(0, 80), 'error'); }
+        }
+
+        async function cancelScanLogin() {
+            if (_scanSessionId) {
+                try { await api(`/api/scan-login/${_scanSessionId}/cancel`, { method: 'POST' }); } catch (e) {}
+            }
+            closeScanLoginModal();
+        }
+
+        // ===== AI Settings JS Functions =====
+        async function loadAISettings() {
+            try { const s = await api('/api/settings/llm'); document.getElementById('llmBaseUrl').value = s.llm_base_url || ''; document.getElementById('llmApiKey').value = s.llm_api_key || ''; document.getElementById('llmModelFast').value = s.llm_model_fast || ''; } catch(e){}
+            try { const a = await api('/api/accounts'); const acct = (a.accounts||[])[0]; if(acct){ const m=acct.auto_mode||'auto'; document.getElementById('currentModeLabel').innerHTML='当前：<b>'+(m==='auto'?'自动':m==='semi'?'半自动':'手动')+'</b>'; document.getElementById('modeToggleBtn').textContent=m==='auto'?'切换为手动':'切换为自动'; document.getElementById('strategyAutoMode').value=m; document.getElementById('strategyNegotiation').value=acct.negotiation_strategy||'gentle'; } } catch(e){}
+            await loadPrompts();
+        }
+
+        async function loadPrompts() {
+            const c = document.getElementById('promptList');
+            try {
+                const p = await api('/api/prompts');
+                const prompts = p.prompts || {};
+                const names = Object.keys(prompts);
+                if (!names.length) { c.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:12px">暂无模板，点击右上角「+ 新建」创建</div>'; return; }
+                const labelMap = { fast_reply: '💬 快速回复', tech_reply: '🔧 技术咨询', negotiate: '💰 议价话术', complaint: '🛡️ 投诉安抚', classify: '🏷️ 意图分类' };
+                c.innerHTML = names.map(name => {
+                    const content = prompts[name] || '';
+                    const label = labelMap[name] || ('📄 ' + name);
+                    return '<div style="border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+                            '<b style="font-size:13px">' + label + '</b>' +
+                            '<div style="display:flex;gap:6px">' +
+                                '<button class="btn" style="font-size:11px;padding:2px 10px" onclick="editPrompt(\'' + name + '\')">编辑</button>' +
+                                '<button class="btn btn-danger" style="font-size:11px;padding:2px 10px" onclick="deletePrompt(\'' + name + '\')">删除</button>' +
+                            '</div>' +
+                        '</div>' +
+                        '<pre style="font-size:11px;color:var(--text-dim);white-space:pre-wrap;max-height:60px;overflow:auto;margin:0;cursor:pointer" onclick="editPrompt(\'' + name + '\')">' + content.substring(0, 300) + (content.length > 300 ? '...' : '') + '</pre>' +
+                    '</div>';
+                }).join('');
+            } catch(e) { c.innerHTML = '<div style="color:var(--red);text-align:center;padding:12px">加载失败</div>'; }
+        }
+
+        function showPromptVariables() {
+            const ref = document.getElementById('promptVarRef');
+            ref.style.display = ref.style.display === 'none' ? 'block' : 'none';
+        }
+
+        function createPrompt() {
+            const name = prompt('请输入模板名称（英文，如 greeting）：');
+            if (!name || !name.trim()) return;
+            if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) { toast('名称只能包含英文字母、数字和下划线', 'error'); return; }
+            editPrompt(name.trim(), '');
+        }
+
+        async function editPrompt(name, initialContent) {
+            let content = initialContent;
+            if (content === undefined) {
+                try { const p = await api('/api/prompts'); content = (p.prompts || {})[name] || ''; } catch(e) { content = ''; }
+            }
+            const modal = document.createElement('div');
+            modal.id = 'promptEditorModal';
+            modal.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center';
+            modal.innerHTML =
+                '<div style="background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:24px;width:90%;max-width:700px;max-height:85vh;display:flex;flex-direction:column">' +
+                    '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">' +
+                        '<h3 style="margin:0;font-size:16px">编辑模板：' + name + '</h3>' +
+                        '<button onclick="document.getElementById(\'promptEditorModal\').remove()" style="background:none;border:none;color:var(--text-muted);font-size:20px;cursor:pointer">✕</button>' +
+                    '</div>' +
+                    '<div style="font-size:11px;color:var(--text-muted);margin-bottom:8px">变量：{buyer_message} {product_title} {product_price} {conversation_history} 等 — 点击上方「💡 变量参考」查看全部</div>' +
+                    '<textarea id="promptEditorContent" style="flex:1;min-height:300px;padding:12px;border-radius:8px;background:var(--surface-2);color:var(--text);border:1px solid var(--border);font-size:13px;font-family:monospace;resize:vertical;line-height:1.6">' + content.replace(/</g, '&lt;').replace(/>/g, '&gt;') + '</textarea>' +
+                    '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px">' +
+                        '<button class="btn" onclick="document.getElementById(\'promptEditorModal\').remove()">取消</button>' +
+                        '<button class="btn btn-primary" onclick="savePromptFromEditor(\'' + name + '\')">保存</button>' +
+                    '</div>' +
+                '</div>';
+            document.body.appendChild(modal);
+        }
+
+        async function savePromptFromEditor(name) {
+            const content = document.getElementById('promptEditorContent').value;
+            try {
+                await api('/api/prompts/' + name, { method: 'PUT', body: JSON.stringify({ content }) });
+                toast('模板「' + name + '」已保存');
+                document.getElementById('promptEditorModal').remove();
+                loadPrompts();
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        async function deletePrompt(name) {
+            if (!confirm('确定删除模板「' + name + '」？此操作不可恢复。')) return;
+            try {
+                await api('/api/prompts/' + name, { method: 'DELETE' });
+                toast('模板已删除');
+                loadPrompts();
+            } catch (e) { toast('删除失败: ' + e.message, 'error'); }
+        }
+
+        async function saveStrategy() {
+            try {
+                const accounts = await api('/api/accounts');
+                const acct = (accounts.accounts||[])[0];
+                if (!acct) { toast('请先添加账号', 'error'); return; }
+                await api('/api/settings/strategy', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        account_id: acct.id,
+                        auto_mode: document.getElementById('strategyAutoMode').value,
+                        negotiation_strategy: document.getElementById('strategyNegotiation').value,
+                    }),
+                });
+                toast('策略已保存');
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        async function toggleMode() {
+            try {
+                await api('/api/mode/toggle', { method: 'POST' });
+                loadAISettings();
+                toast('模式已切换');
+            } catch (e) { toast('切换失败: ' + e.message, 'error'); }
+        }
+
+        async function saveLLMSettings() {
+            try {
+                await api('/api/settings/llm', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        llm_base_url: document.getElementById('llmBaseUrl').value,
+                        llm_api_key: document.getElementById('llmApiKey').value,
+                        llm_model_fast: document.getElementById('llmModelFast').value,
+                    }),
+                });
+                toast('LLM 配置已保存');
+            } catch (e) { toast('保存失败: ' + e.message, 'error'); }
+        }
+
+        // ===== Auto-refresh =====
+        setInterval(() => {
+            if (BRIDGE_URL && TOKEN) refreshDashboard();
+        }, 30000);
+    </script>
+</body>
+</html>

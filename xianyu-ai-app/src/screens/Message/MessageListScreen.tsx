@@ -128,7 +128,7 @@ export default function MessageListScreen() {
         renderItem={renderItem}
         keyExtractor={(item) => item.id}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={handleRefresh} />}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={conversations.length === 0 ? styles.emptyContent : styles.listContent}
         ListHeaderComponent={
           <View style={styles.hero}>
             <View style={styles.heroTop}>
@@ -168,6 +168,16 @@ export default function MessageListScreen() {
             </View>
           </View>
         }
+        ListEmptyComponent={
+          !loading ? (
+            <View style={styles.emptyContainer}>
+              <Text style={styles.emptyTitle}>还没有消息</Text>
+              <Text style={styles.emptySubtitle}>
+                {liveStatus?.last_error || '请先在"我的"页面绑定闲鱼账号，然后开启实时同步'}
+              </Text>
+            </View>
+          ) : null
+        }
       />
     </View>
   );
@@ -176,6 +186,26 @@ export default function MessageListScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: xianyuColors.background },
   listContent: { padding: 16, paddingBottom: 28 },
+  emptyContent: { padding: 16, paddingBottom: 28, flexGrow: 1 },
+  emptyContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 60,
+  },
+  emptyTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+    color: xianyuColors.text,
+    marginBottom: 12,
+  },
+  emptySubtitle: {
+    fontSize: 14,
+    color: xianyuColors.textMuted,
+    textAlign: 'center',
+    lineHeight: 22,
+    paddingHorizontal: 40,
+  },
   hero: {
     backgroundColor: xianyuColors.primaryWash,
     borderRadius: 24,
