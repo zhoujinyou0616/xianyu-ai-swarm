@@ -1,13 +1,10 @@
 # Workspace documentation repo only
-active/
-integration/
-legacy/
-references/
+backend/
+mobile-app/
 artifacts/
 
 # Local runtime files
 *.log
 *.pid
-*.txt
 Thumbs.db
 .DS_Store
