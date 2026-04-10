@@ -10,22 +10,24 @@
 |---|---|---|---|---|---|
 | active | `active/xianyu-bridge-v2` | 当前主后端与管理后台 | `master` | `448ec8c` | clean |
 | active | `active/xianyu-companion` | 当前 Android APP | `master` | `e5cccce` | clean |
-| integration | `integration/xianyu-ai-swarm` | 集成/演示仓 | `main` | `35cea37` | dirty |
+| integration | `integration/xianyu-ai-swarm` | 集成/演示仓 | `main` | `3965035` | clean |
 | legacy | `legacy/xianyu-bridge` | 旧版 bridge | `master` | `ffc700e` | clean |
 | references | `references/XianyuAutoAgent` | 上游参考仓 | `main` | `03b6963` | clean |
 | references | `references/_xianyu-ref` | 本地参考镜像 | `main` | `03b6963` | clean |
 
 ## 说明
 
-### `integration/xianyu-ai-swarm` 当前为何标记为 `dirty`
+### `integration/xianyu-ai-swarm` 当前定位
 
-这个仓库现在包含以下未整理内容：
+这个仓库已经补做了本地快照提交，当前工作区是干净的。
 
-- 本地联调脚本改动
-- `tmp/` 目录下的临时检查脚本
-- 未提交的工作笔记和辅助脚本
+需要注意的是，它依然属于集成/演示仓，而不是当前生产主入口：
 
-这部分内容不影响当前 AI 闲鱼客服主项目运行，但也不适合直接当作正式生产代码继续堆叠。
+- 里面保留了联调脚本
+- 保留了历史工作笔记
+- 保留了多套 App / Web / Backend 组合结构
+
+所以它适合作为参考和联调，不适合作为后续生产主开发入口
 
 ## 推荐的直接使用入口
 
