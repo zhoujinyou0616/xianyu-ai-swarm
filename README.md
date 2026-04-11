@@ -48,6 +48,7 @@ APP 安装包：
 - `docs/DELIVERY-STRUCTURE.md`
 - `docs/HANDOVER-CHECKLIST.md`
 - `docs/STARTUP-DEPLOYMENT-RUNBOOK.md`
+- `docs/WINDOWS-ONE-CLICK-INSTALL.md`
 
 ## 维护原则
 
