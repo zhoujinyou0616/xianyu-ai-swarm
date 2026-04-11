@@ -1,10 +1,10 @@
-# Workspace documentation repo only
-backend/
-mobile-app/
+# Delivery artifacts
 artifacts/
 
-# Local runtime files
+# Workspace local files
 *.log
 *.pid
 Thumbs.db
 .DS_Store
+.idea/
+.vscode/

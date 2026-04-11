@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">闲鱼客服助手</string>
+    <string name="accessibility_service_description">用于辅助处理闲鱼消息、查看运营后台信息，并支持扫码关联管理后台。</string>
+</resources>
