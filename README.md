@@ -40,11 +40,14 @@ xianyu-ai-customer-service/
 APP 安装包：
 
 - `artifacts/xianyu-companion-debug.apk`
+- `artifacts/windows-service/XianyuAICustomerService-Installer.exe`
+- `artifacts/windows-service/XianyuAICustomerService-Package.zip`
 
 ## 文档
 
 - `docs/DELIVERY-STRUCTURE.md`
 - `docs/HANDOVER-CHECKLIST.md`
+- `docs/STARTUP-DEPLOYMENT-RUNBOOK.md`
 
 ## 维护原则
 
