@@ -2,7 +2,6 @@ package com.zeelin.xianyu.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -83,7 +82,7 @@ fun AccountsScreen(
                     Column {
                         Text("账号与连接", fontWeight = FontWeight.Bold)
                         Text(
-                            text = "扫码绑定运营后台，并查看闲鱼账号在线状态",
+                            text = "扫码绑定运营后台，并查看闲鱼账号在线状态。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -149,23 +148,6 @@ fun AccountsScreen(
                     }
                     uiState.errorMessage?.let {
                         Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-            }
-
-            item {
-                SectionCard(
-                    title = "手机协同能力",
-                    subtitle = "开启无障碍服务后，手机端才能执行本机协同操作。",
-                ) {
-                    StatusChip(
-                        text = if (uiState.accessibilityEnabled) "辅助服务已开启" else "辅助服务未开启",
-                        color = if (uiState.accessibilityEnabled) BrandGreen else MaterialTheme.colorScheme.error,
-                    )
-                    OutlinedButton(onClick = {
-                        context.startActivity(android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    }) {
-                        Text("打开无障碍设置")
                     }
                 }
             }

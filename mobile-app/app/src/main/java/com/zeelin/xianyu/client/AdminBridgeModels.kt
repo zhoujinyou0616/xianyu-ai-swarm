@@ -37,6 +37,11 @@ data class RemoteConversation(
     val last_message: String? = null,
     val last_message_at: String? = null,
     val message_count: Int = 0,
+    val customer_segment: RemoteCustomerSegment? = null,
+    val customer_level: String? = null,
+    val customer_tags: List<String> = emptyList(),
+    val purchase_count: Int = 0,
+    val total_spent: Double = 0.0,
 )
 
 data class RemoteMessagesResponse(
@@ -59,7 +64,23 @@ data class RemoteMessage(
     val intent: String? = null,
     val processing_track: String? = null,
     val item_id: String? = null,
+    val customer_segment: RemoteCustomerSegment? = null,
+    val customer_level: String? = null,
+    val customer_tags: List<String> = emptyList(),
+    val purchase_count: Int = 0,
+    val total_spent: Double = 0.0,
     val created_at: String? = null,
+)
+
+data class RemoteCustomerSegment(
+    val level: String? = null,
+    val price_sensitivity: String? = null,
+    val is_returning: Boolean = false,
+    val system_tags: List<String> = emptyList(),
+    val manual_tags: List<String> = emptyList(),
+    val all_tags: List<String> = emptyList(),
+    val purchase_count: Int = 0,
+    val total_spent: Double = 0.0,
 )
 
 data class SendMessageRequest(

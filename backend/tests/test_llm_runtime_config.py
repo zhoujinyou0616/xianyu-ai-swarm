@@ -1,3 +1,8 @@
+import asyncio
+from types import SimpleNamespace
+
+import pytest
+
 from xianyu_bridge.llm.provider import LLMProvider
 from xianyu_bridge.llm.runtime_config import normalize_llm_runtime_config
 
@@ -33,3 +38,34 @@ def test_normalize_llm_config_preserves_existing_api_key():
     )
 
     assert normalized["api_key"] == "persisted-key"
+
+
+def test_runtime_provider_rejects_reasoning_only_empty_content(monkeypatch):
+    class FakeAsyncOpenAI:
+        def __init__(self, *args, **kwargs):
+            async def create(**_kwargs):
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            finish_reason="length",
+                            message=SimpleNamespace(content="", reasoning_content="thinking"),
+                        )
+                    ]
+                )
+
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
+
+    monkeypatch.setattr("xianyu_bridge.llm.provider.AsyncOpenAI", FakeAsyncOpenAI)
+
+    provider = LLMProvider(
+        runtime_config={
+            "provider_key": "zhipu",
+            "base_url": "https://open.bigmodel.cn/api/paas/v4",
+            "api_key": "test-key",
+            "model_fast": "GLM-4.5-Flash",
+            "model_deep": "GLM-4.5-Flash",
+        }
+    )
+
+    with pytest.raises(RuntimeError, match="reasoning_only=true"):
+        asyncio.run(provider.generate_fast([{"role": "user", "content": "hello"}]))

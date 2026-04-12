@@ -47,6 +47,24 @@ class LLMProviderConfig:
         except Exception as exc:
             return {"status": "error", "error": str(exc)}
 
+    @staticmethod
+    def _coerce_message_text(content: Any) -> str:
+        if isinstance(content, str):
+            return content.strip()
+        if isinstance(content, list):
+            chunks: list[str] = []
+            for item in content:
+                if isinstance(item, dict):
+                    text = item.get("text")
+                    if text:
+                        chunks.append(str(text).strip())
+                elif item:
+                    chunks.append(str(item).strip())
+            return "".join(part for part in chunks if part).strip()
+        if content is None:
+            return ""
+        return str(content).strip()
+
     async def chat(self, messages: list[dict[str, Any]], track: str = "fast", **kwargs) -> str:
         if track == "fast":
             model = self.model_fast
@@ -63,7 +81,20 @@ class LLMProviderConfig:
             max_tokens=max_tokens,
             temperature=temperature,
         )
-        return response.choices[0].message.content or ""
+        choice = response.choices[0]
+        text = self._coerce_message_text(choice.message.content)
+        if text:
+            return text
+
+        reasoning = self._coerce_message_text(getattr(choice.message, "reasoning_content", None))
+        finish_reason = getattr(choice, "finish_reason", None)
+        if reasoning:
+            raise RuntimeError(
+                f"LLM returned empty content (model={model}, finish_reason={finish_reason}, reasoning_only=true)"
+            )
+        raise RuntimeError(
+            f"LLM returned empty content (model={model}, finish_reason={finish_reason})"
+        )
 
 
 class LLMProvider:

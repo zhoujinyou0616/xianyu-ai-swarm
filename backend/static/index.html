@@ -3056,41 +3056,41 @@
                 </div>
                 <div class="card" style="margin-bottom:16px">
                     <div class="card-header">
-                        <div class="card-title">Mobile Pairing</div>
+                        <div class="card-title">移动端关联</div>
                         <div style="display:flex;gap:8px">
-                            <button class="btn btn-sm" onclick="loadMobilePairingMeta()">Refresh</button>
-                            <button class="btn btn-primary btn-sm" onclick="startMobilePairing()">Create QR</button>
+                            <button class="btn btn-sm" onclick="loadMobilePairingMeta()">刷新地址</button>
+                            <button class="btn btn-primary btn-sm" onclick="startMobilePairing()">生成二维码</button>
                         </div>
                     </div>
                     <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(240px,0.85fr);gap:16px;align-items:stretch">
                         <div style="display:grid;gap:12px">
                             <div class="form-group">
-                                <label>Mobile Base URL</label>
+                                <label>手机访问地址</label>
                                 <input id="mobilePairingBaseUrl" style="width:100%;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.88);color:var(--text);border:1px solid rgba(161,176,197,0.56)" placeholder="http://192.168.3.106:13010">
                             </div>
-                            <div id="mobilePairingCandidates" style="font-size:12px;color:var(--text-dim);line-height:1.6">Loading mobile access addresses...</div>
+                            <div id="mobilePairingCandidates" style="font-size:12px;color:var(--text-dim);line-height:1.6">正在识别手机可访问地址...</div>
                             <div id="mobilePairingStatus" style="min-height:64px;border-radius:16px;padding:14px;background:rgba(244,247,251,0.88);border:1px solid rgba(161,176,197,0.24);color:var(--text-dim);line-height:1.7">
-                                Generate a QR code here, then open the app account page and scan it to bind the device.
+                                在这里生成关联二维码，然后打开 APP 的账号页扫码绑定设备。
                             </div>
                         </div>
                         <div id="mobileQrShell" style="display:grid;place-items:center;min-height:240px;border-radius:20px;background:linear-gradient(180deg, rgba(245,248,252,0.98) 0%, rgba(235,241,247,0.92) 100%);border:1px solid rgba(161,176,197,0.34);padding:18px">
                             <div id="mobileQrCode" style="width:100%;display:grid;place-items:center;color:var(--text-muted);text-align:center;font-size:13px;line-height:1.7">
-                                Waiting for a pairing QR code.
+                                等待生成关联二维码
                             </div>
                         </div>
                     </div>
                     <div style="margin-top:16px">
                         <div class="card-header" style="padding:0 0 12px;margin:0 0 12px">
-                            <div class="card-title">Linked Devices</div>
-                            <button class="btn btn-sm" onclick="loadMobileDevices()">Refresh Devices</button>
+                            <div class="card-title">已关联设备</div>
+                            <button class="btn btn-sm" onclick="loadMobileDevices()">刷新设备</button>
                         </div>
                         <div class="table-wrap">
                             <table>
                                 <thead>
-                                    <tr><th>Device</th><th>Version</th><th>Status</th><th>Last Seen</th><th>Action</th></tr>
+                                    <tr><th>设备</th><th>版本</th><th>状态</th><th>最近在线</th><th>操作</th></tr>
                                 </thead>
                                 <tbody id="mobileDeviceTable">
-                                    <tr><td colspan="5" style="text-align:center;color:var(--text-muted)">No mobile devices linked yet.</td></tr>
+                                    <tr><td colspan="5" style="text-align:center;color:var(--text-muted)">暂无已关联设备</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -3472,7 +3472,15 @@
                 <div class="customer-modal-grid">
                     <div class="full-span form-group">
                         <label>人工标签</label>
-                        <input id="customerTagsInput" placeholder="用逗号分隔，例如：高意向,重点跟进,老客户">
+                        <input id="customerTagsInput" placeholder="支持中英文逗号，例如：重点客户，高意向，老客户">
+                        <div class="badge-row" style="margin-top:10px">
+                            <button class="btn btn-sm" onclick="toggleSuggestedCustomerTag('重点客户')">重点客户</button>
+                            <button class="btn btn-sm" onclick="toggleSuggestedCustomerTag('高意向')">高意向</button>
+                            <button class="btn btn-sm" onclick="toggleSuggestedCustomerTag('价格敏感')">价格敏感</button>
+                            <button class="btn btn-sm" onclick="toggleSuggestedCustomerTag('复购客户')">复购客户</button>
+                            <button class="btn btn-sm" onclick="toggleSuggestedCustomerTag('售后风险')">售后风险</button>
+                        </div>
+                        <div class="metric-note" style="margin-top:8px">点击常用标签可直接填入，保存后会和系统分层一起显示。</div>
                     </div>
                     <div class="full-span form-group">
                         <label>备注</label>
@@ -3915,10 +3923,38 @@
             `).join('');
         }
 
+        function normalizeCustomerTags(rawValue) {
+            const source = Array.isArray(rawValue) ? rawValue.join(',') : String(rawValue || '');
+            const seen = new Set();
+            return source
+                .split(/[，,；;\n\r]+/)
+                .map(item => item.trim())
+                .filter(Boolean)
+                .filter(item => {
+                    const key = item.toLowerCase();
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
+        }
+
+        function toggleSuggestedCustomerTag(tag) {
+            const input = document.getElementById('customerTagsInput');
+            const tags = normalizeCustomerTags(input.value);
+            const index = tags.findIndex(item => item === tag);
+            if (index >= 0) {
+                tags.splice(index, 1);
+            } else {
+                tags.push(tag);
+            }
+            input.value = tags.join(', ');
+        }
+
         function applyCustomerModalState(customer) {
+            const manualTags = customer.segment?.manual_tags || customer.tags || [];
             document.getElementById('customerEditId').value = customer.id;
             document.getElementById('customerModalTitle').textContent = `客户画像 · ${customer.nickname || `买家${shortId(customer.xianyu_user_id)}`}`;
-            document.getElementById('customerTagsInput').value = (customer.segment?.manual_tags || []).join(', ');
+            document.getElementById('customerTagsInput').value = normalizeCustomerTags(manualTags).join(', ');
             document.getElementById('customerNotesInput').value = customer.notes || '';
             document.getElementById('customerDealAmount').value = '';
             document.getElementById('customerDealItemId').value = '';
@@ -3944,10 +3980,7 @@
             const customerId = document.getElementById('customerEditId').value;
             if (!customerId) return;
             try {
-                const rawTags = document.getElementById('customerTagsInput').value
-                    .split(',')
-                    .map(item => item.trim())
-                    .filter(Boolean);
+                const rawTags = normalizeCustomerTags(document.getElementById('customerTagsInput').value);
                 await api(`/api/customers/${customerId}`, {
                     method: 'PUT',
                     body: JSON.stringify({
@@ -3960,7 +3993,7 @@
                 await loadCustomers();
                 await loadMessages();
                 await refreshDashboard();
-                toast('客户画像已保存');
+                toast(`客户画像已保存${rawTags.length ? `：${rawTags.join('、')}` : ''}`);
             } catch (e) {
                 toast('保存失败: ' + e.message, 'error');
             }
@@ -4028,8 +4061,11 @@
             btn.disabled = true;
             btn.textContent = '🔄 同步中...';
             try {
-                const result = await api('/api/products/sync', { method: 'POST' });
-                toast(`同步完成：新增 ${result.added || 0} 个，更新 ${result.updated || 0} 个，共 ${result.total_active || 0} 个在售商品`);
+                const accountId = await getFirstAccountId();
+                const query = accountId ? `?account_id=${encodeURIComponent(accountId)}` : '';
+                const result = await api(`/api/products/sync${query}`, { method: 'POST' });
+                const sourceLabel = result.source === 'cookie_fallback' ? 'Cookie 回退模式' : '浏览器直连模式';
+                toast(`同步完成：新增 ${result.added || 0} 个，更新 ${result.updated || 0} 个，共 ${result.total_active || 0} 个在售商品（${sourceLabel}）`);
                 loadProducts();
             } catch (e) {
                 toast('同步失败: ' + e.message, 'error');
@@ -4119,18 +4155,21 @@
                         let statusBadge = `<span class="badge badge-${a.status === 'active' ? 'green' : 'red'}">${a.status}</span>`;
                         let wsBadge = a.connected ? '<span class="badge badge-green">已连接</span>' : '<span class="badge badge-red">未连接</span>';
                         let actions = '';
+                        const nicknameSafe = (a.nickname || '').replace(/'/g,"\\'");
+                        const removeBtn = `<button class="btn btn-sm btn-danger" onclick="deleteAccount('${a.id}','${nicknameSafe}')">移除</button>`;
 
                         if (a.connected) {
-                            actions = `<button class="btn btn-sm" onclick="stopAccount('${a.id}')">停止</button> <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${(a.nickname||'').replace(/'/g,"\\'")}')">编辑</button>`;
+                            actions = `<button class="btn btn-sm" onclick="stopAccount('${a.id}')">停止</button> <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${nicknameSafe}')">编辑</button> ${removeBtn}`;
                         } else if (isRisk) {
                             statusBadge = '<span class="badge badge-red">⚠ 风控拦截</span>';
-                            actions = `<button class="btn btn-sm" style="background:#e67e22;border-color:#e67e22;color:#fff" onclick="openRecoveryGuide()">🔧 恢复连接</button> <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${(a.nickname||'').replace(/'/g,"\\'")}')">编辑</button>`;
+                            actions = `<button class="btn btn-sm" style="background:#e67e22;border-color:#e67e22;color:#fff" onclick="openRecoveryGuide()">🔧 恢复连接</button> <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${nicknameSafe}')">编辑</button> ${removeBtn}`;
                         } else {
                             statusBadge = `<span class="badge badge-${a.status === 'active' ? 'green' : 'red'}">${a.status}</span>`;
                             actions = `
                                 <button class="btn btn-sm" onclick="startAccount('${a.id}')">启动</button>
                                 <button class="btn btn-sm" onclick="stopAccount('${a.id}')">停止</button>
-                                <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${(a.nickname||'').replace(/'/g,"\\'")}')">编辑</button>`;
+                                <button class="btn btn-sm" onclick="showAccountModal('${a.id}','${nicknameSafe}')">编辑</button>
+                                ${removeBtn}`;
                         }
                         return `
                         <tr>
@@ -4167,7 +4206,7 @@
                 }
             } catch (e) {
                 const candidatesEl = document.getElementById('mobilePairingCandidates');
-                if (candidatesEl) candidatesEl.textContent = '鍔犺浇鍦板潃澶辫触锛岃鎵嬪姩濉啓';
+                if (candidatesEl) candidatesEl.textContent = '加载地址失败，请手动填写手机可访问的后台地址';
             }
         }
 
@@ -4181,26 +4220,28 @@
                     tbody.innerHTML = data.devices.map(device => {
                         const statusClass = device.status === 'active' ? 'green' : 'red';
                         const lastSeen = device.last_seen_at ? new Date(device.last_seen_at).toLocaleString() : '-';
-                        const version = [device.platform || 'android', device.app_version || '-'].join(' / ');
-                        const title = [device.device_name || 'Android Device', device.device_model || ''].filter(Boolean).join(' 路 ');
+                        const platformLabel = String(device.platform || '').toLowerCase() === 'android' ? '安卓' : (device.platform || '安卓');
+                        const version = [platformLabel, device.app_version || '-'].join(' / ');
+                        const title = [device.device_name || '安卓设备', device.device_model || ''].filter(Boolean).join(' / ');
+                        const statusLabel = device.status === 'active' ? '已关联' : '已停用';
                         const action = device.status === 'active'
-                            ? `<button class="btn btn-sm" onclick="revokeMobileDevice('${device.id}')">鍙栨秷鍏宠仈</button>`
+                            ? `<button class="btn btn-sm" onclick="revokeMobileDevice('${device.id}')">解除关联</button>`
                             : '<span style="color:var(--text-muted)">-</span>';
                         return `
                             <tr>
                                 <td>${title}</td>
                                 <td>${version}</td>
-                                <td><span class="badge badge-${statusClass}">${device.status}</span></td>
+                                <td><span class="badge badge-${statusClass}">${statusLabel}</span></td>
                                 <td>${lastSeen}</td>
                                 <td>${action}</td>
                             </tr>
                         `;
                     }).join('');
                 } else {
-                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">鏆傛棤绉诲姩璁惧</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted)">暂无已关联设备</td></tr>';
                 }
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--red)">鍔犺浇澶辫触: ${e.message}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:var(--red)">加载失败: ${e.message}</td></tr>`;
             }
         }
 
@@ -4212,7 +4253,7 @@
             const bridgeUrl = normalizeBridgeUrl(baseUrlInput?.value || '');
 
             if (!bridgeUrl) {
-                toast('璇峰厛纭绉诲姩绔叆鍙ｅ湴鍧€', 'error');
+                toast('请先确认手机可访问的后台地址', 'error');
                 return;
             }
 
@@ -4222,29 +4263,29 @@
                 _mobilePairingPollTimer = null;
             }
 
-            if (statusEl) statusEl.textContent = '姝ｅ湪鐢熸垚浜岀淮鐮侊紝璇风◢鍊?..';
-            if (qrEl) qrEl.textContent = 'Generating...';
+            if (statusEl) statusEl.textContent = '正在生成关联二维码，请稍候...';
+            if (qrEl) qrEl.textContent = '正在生成二维码...';
 
             try {
                 const data = await api('/api/mobile/pairing-sessions', {
                     method: 'POST',
                     body: JSON.stringify({
                         bridge_url: bridgeUrl,
-                        label: 'Android Companion',
+                        label: '安卓客服端',
                     }),
                 });
                 _mobilePairingSessionId = data.session_id;
-                if (qrEl) qrEl.innerHTML = data.qr_svg || '<div style="color:var(--red)">QR render failed</div>';
+                if (qrEl) qrEl.innerHTML = data.qr_svg || '<div style="color:var(--red)">二维码渲染失败</div>';
                 if (statusEl) {
                     const expiresAt = data.expires_at ? new Date(data.expires_at).toLocaleTimeString() : '';
-                    statusEl.innerHTML = `鏂扮殑鍏宠仈鐮佸凡鐢熸垚銆?APP 鎵爜鍚庤繖閲屼細鑷姩鏇存柊鐘舵€併€?${expiresAt ? `<br><span style="font-size:12px;color:var(--text-muted)">澶辩粌鏃堕棿锛?${expiresAt}</span>` : ''}`;
+                    statusEl.innerHTML = `新的关联二维码已生成，APP 扫码后这里会自动更新状态。${expiresAt ? `<br><span style="font-size:12px;color:var(--text-muted)">过期时间：${expiresAt}</span>` : ''}`;
                 }
                 _mobilePairingPollTimer = setInterval(pollMobilePairingStatus, 2000);
                 await loadMobileDevices();
             } catch (e) {
-                if (statusEl) statusEl.textContent = '鐢熸垚浜岀淮鐮佸け璐ワ紝璇锋鏌ュ湴鍧€鍜岀綉缁溿€?';
-                if (qrEl) qrEl.textContent = 'QR unavailable';
-                toast('鐢熸垚澶辫触: ' + e.message, 'error');
+                if (statusEl) statusEl.textContent = '生成二维码失败，请检查后台地址和网络状态';
+                if (qrEl) qrEl.textContent = '二维码不可用';
+                toast('生成失败: ' + e.message, 'error');
             }
         }
 
@@ -4259,7 +4300,7 @@
                         _mobilePairingPollTimer = null;
                     }
                     if (statusEl) {
-                        const deviceName = data.device?.device_name || 'Android Device';
+                        const deviceName = data.device?.device_name || '安卓设备';
                         statusEl.innerHTML = `设备 ${deviceName} 已关联成功，现在可以直接在 APP 中处理消息、账号和 AI 回复。`;
                     }
                     await loadMobileDevices();
@@ -4269,7 +4310,7 @@
                         clearInterval(_mobilePairingPollTimer);
                         _mobilePairingPollTimer = null;
                     }
-                    if (statusEl) statusEl.textContent = '褰撳墠浜岀淮鐮佸凡杩囨湡锛岃閲嶆柊鐢熸垚';
+                    if (statusEl) statusEl.textContent = '当前二维码已过期，请重新生成';
                 }
             } catch (e) {
                 if (_mobilePairingPollTimer) {
@@ -4323,6 +4364,19 @@
         async function stopAccount(id) {
             try { await api(`/api/accounts/${id}/stop`, { method: 'POST' }); toast('已停止'); loadAccounts(); }
             catch (e) { toast('停止失败: ' + e.message, 'error'); }
+        }
+
+        async function deleteAccount(id, nickname) {
+            const label = nickname || id;
+            if (!confirm(`确定移除账号「${label}」吗？这会删除本地账号记录。`)) return;
+            try {
+                await api(`/api/accounts/${id}`, { method: 'DELETE' });
+                toast('账号已移除');
+                await loadAccounts();
+                await refreshDashboard();
+            } catch (e) {
+                toast('移除失败: ' + e.message, 'error');
+            }
         }
 
         // ===== Risk Control Recovery =====

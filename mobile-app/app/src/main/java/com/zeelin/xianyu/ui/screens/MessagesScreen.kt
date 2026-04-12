@@ -49,6 +49,7 @@ import com.zeelin.xianyu.ui.theme.BorderSubtle
 import com.zeelin.xianyu.ui.theme.BrandBlue
 import com.zeelin.xianyu.ui.theme.ShellBackground
 import com.zeelin.xianyu.ui.theme.TextMuted
+import com.zeelin.xianyu.util.formatServerTimestamp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -65,7 +66,11 @@ fun MessagesScreen(
                     Column {
                         Text("消息中心", fontWeight = FontWeight.Bold)
                         Text(
-                            text = if (uiState.isPaired) "按账号查看会话，姓名优先展示，ID 作为辅助信息" else "请先在账号页完成后台绑定",
+                            text = if (uiState.isPaired) {
+                                "按账号查看会话，优先展示客户姓名、标签和成交属性。"
+                            } else {
+                                "请先在账号页完成后台绑定。"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -114,7 +119,7 @@ fun MessagesScreen(
                     item {
                         SectionCard(
                             title = "会话账号",
-                            subtitle = "先切换店铺，再看对应买家的对话列表。",
+                            subtitle = "先切换店铺，再查看对应买家的会话列表。",
                         ) {
                             Row(
                                 modifier = Modifier
@@ -176,6 +181,7 @@ private fun InboxConversationRow(
 ) {
     val displayName = conversation.peer_display_name ?: conversation.peer_nickname ?: "买家"
     val avatarText = displayName.take(1).ifBlank { "买" }
+    val visibleTags = conversation.customer_tags.filter { it.isNotBlank() }.distinct().take(4)
 
     Surface(
         modifier = Modifier
@@ -234,7 +240,7 @@ private fun InboxConversationRow(
 
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = formatCompactTime(conversation.last_message_at),
+                        text = formatServerTimestamp(conversation.last_message_at),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
                     )
@@ -242,6 +248,31 @@ private fun InboxConversationRow(
                         text = "${conversation.message_count} 条",
                         color = BrandBlue,
                     )
+                }
+            }
+
+            if (visibleTags.isNotEmpty() || conversation.purchase_count > 0 || conversation.total_spent > 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    visibleTags.forEach { tag ->
+                        StatusChip(text = tag, color = BrandBlue)
+                    }
+                    if (conversation.purchase_count > 0) {
+                        StatusChip(
+                            text = "成交 ${conversation.purchase_count} 次",
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (conversation.total_spent > 0) {
+                        StatusChip(
+                            text = "累计 ¥${conversation.total_spent.toInt()}",
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
             }
 
@@ -283,9 +314,4 @@ private fun InboxConversationRow(
             )
         }
     }
-}
-
-private fun formatCompactTime(raw: String?): String {
-    if (raw.isNullOrBlank()) return "--:--"
-    return raw.replace("T", " ").replace("Z", "").takeLast(8).take(5)
 }

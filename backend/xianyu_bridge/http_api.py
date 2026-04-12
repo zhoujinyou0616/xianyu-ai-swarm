@@ -6,6 +6,7 @@ HTTP API - FastAPI REST API
 
 import json
 import asyncio
+import re
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -93,9 +94,9 @@ def _load_customer_tags(raw_tags: str | list[str] | None) -> list[str]:
             try:
                 values = json.loads(text)
             except json.JSONDecodeError:
-                values = text.split(",")
+                values = re.split(r"[,，;；\n\r]+", text)
         else:
-            values = text.split(",")
+            values = re.split(r"[,，;；\n\r]+", text)
     else:
         values = []
 
@@ -115,6 +116,28 @@ def _load_customer_tags(raw_tags: str | list[str] | None) -> list[str]:
 
 def _dump_customer_tags(raw_tags: str | list[str] | None) -> str:
     return json.dumps(_load_customer_tags(raw_tags), ensure_ascii=False)
+
+
+def _request_account_start(account_manager, account: Account) -> None:
+    account_id = str(account.id)
+    raw_cookie = account.get_raw_cookie()
+    xianyu_id = account.xianyu_id
+    nickname = account.nickname
+
+    async def _do_start() -> None:
+        try:
+            await account_manager.start_account(
+                account_id=account_id,
+                raw_cookie=raw_cookie,
+                xianyu_id=xianyu_id,
+                nickname=nickname,
+            )
+            logger.info(f"Account {account_id} started successfully")
+        except Exception as exc:
+            logger.error(f"Account {account_id} start failed: {exc}")
+            account_manager._last_errors[account_id] = str(exc)
+
+    asyncio.create_task(_do_start())
 
 
 def _segment_badges_for_customer(customer: Customer | Any) -> dict[str, Any]:
@@ -503,6 +526,11 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
             return (
                 f"{track} 模型校验失败：模型「{model_name}」不存在，或当前账户没有该模型权限。"
             )
+        if "empty content" in lowered or "reasoning_only=true" in lowered:
+            return (
+                f"{track} 模型校验失败：模型「{model_name}」没有返回可发送给买家的正文内容。"
+                "当前响应只有思考过程或空内容，请更换为兼容的非 reasoning 模型后再保存。"
+            )
         if "429" in lowered:
             return (
                 f"{track} 模型校验失败：{provider_label} 当前触发限流或额度限制，请稍后重试。原始错误：{raw}"
@@ -527,12 +555,15 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
                     provider.chat(probe_prompt, track=track, max_tokens=8, temperature=0),
                     timeout=18,
                 )
+                preview = str(reply).strip()
+                if not preview:
+                    raise RuntimeError(f"LLM returned empty content (model={model_name})")
                 checks.append(
                     {
                         "track": track,
                         "model": model_name,
                         "status": "ok",
-                        "preview": str(reply).strip()[:40],
+                        "preview": preview[:40],
                     }
                 )
             except Exception as exc:
@@ -872,6 +903,7 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
             db.refresh(existing)
             logger.info(f"Account updated via scan login: {existing.id}")
             await _close_scan_session(session_id)
+            _request_account_start(account_manager, existing)
             return {
                 "id": existing.id,
                 "xianyu_id": existing.xianyu_id,
@@ -895,6 +927,7 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
 
         # 关闭浏览器
         await _close_scan_session(session_id)
+        _request_account_start(account_manager, account)
 
         return {
             "id": account.id,
@@ -1449,6 +1482,13 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
             customer.notes = request.notes
 
         db.commit()
+        logger.info(
+            "Customer profile updated: customer_id={} account_id={} tags={} notes_len={}",
+            customer.id,
+            customer.account_id,
+            _load_customer_tags(customer.tags),
+            len(customer.notes or ""),
+        )
 
         return {"message": "客户更新成功"}
 
@@ -2011,25 +2051,60 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
 
     # ========== 商品同步 ==========
 
-    def _sync_products_sync():
+    def _sync_products_sync(account_id: str | None = None, raw_cookie: str | None = None):
         from .product_sync import sync_from_browser_sync
-        return sync_from_browser_sync()
+        return sync_from_browser_sync(account_id=account_id, raw_cookie=raw_cookie)
 
     @app.post("/api/products/sync")
-    async def sync_products(_: bool = Depends(verify_token)):
+    async def sync_products(
+        account_id: str | None = None,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
         """从闲鱼店铺页面同步商品到数据库"""
         import asyncio
         from concurrent.futures import ThreadPoolExecutor
+        from functools import partial
+
+        account = None
+        if account_id:
+            account = db.query(Account).filter_by(id=account_id).first()
+            if not account:
+                raise HTTPException(status_code=404, detail="账号不存在")
+        else:
+            account = (
+                db.query(Account)
+                .filter(Account.status == "active")
+                .order_by(Account.updated_at.desc(), Account.created_at.desc())
+                .first()
+            ) or (
+                db.query(Account)
+                .order_by(Account.updated_at.desc(), Account.created_at.desc())
+                .first()
+            )
+            if not account:
+                raise HTTPException(status_code=400, detail="当前没有可同步的闲鱼账号")
+
         try:
             loop = asyncio.get_event_loop()
             result = await loop.run_in_executor(
                 ThreadPoolExecutor(max_workers=1),
-                _sync_products_sync,
+                partial(
+                    _sync_products_sync,
+                    str(account.id),
+                    account.get_raw_cookie(),
+                ),
             )
             if "error" in result:
                 logger.error(f"Product sync failed: {result['error']}")
                 raise HTTPException(status_code=500, detail=result["error"])
-            logger.info(f"Product sync: added={result.get('added',0)}, updated={result.get('updated',0)}")
+            logger.info(
+                "Product sync: account={} source={} added={} updated={}",
+                account.id,
+                result.get("source", "unknown"),
+                result.get("added", 0),
+                result.get("updated", 0),
+            )
             return result
         except HTTPException:
             raise

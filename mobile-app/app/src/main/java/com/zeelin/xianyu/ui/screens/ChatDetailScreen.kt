@@ -1,6 +1,7 @@
 package com.zeelin.xianyu.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,11 +48,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.zeelin.xianyu.client.RemoteMessage
 import com.zeelin.xianyu.ui.components.EmptyState
-import com.zeelin.xianyu.ui.theme.BorderSubtle
+import com.zeelin.xianyu.ui.components.StatusChip
 import com.zeelin.xianyu.ui.theme.BrandBlue
 import com.zeelin.xianyu.ui.theme.BrandPurple
 import com.zeelin.xianyu.ui.theme.ShellBackground
 import com.zeelin.xianyu.ui.theme.TextMuted
+import com.zeelin.xianyu.util.formatServerTimestamp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,7 +113,7 @@ fun ChatDetailScreen(
                             value = input,
                             onValueChange = { input = it },
                             modifier = Modifier.weight(1f),
-                            placeholder = { Text("输入手动回复内容") },
+                            placeholder = { Text("输入人工回复内容") },
                             maxLines = 4,
                             shape = RoundedCornerShape(22.dp),
                         )
@@ -165,6 +168,10 @@ fun ChatDetailScreen(
                         ConversationBanner(
                             peerLabel = uiState.peerLabel,
                             peerUserId = uiState.peerUserId,
+                            customerLevel = uiState.customerLevel,
+                            customerTags = uiState.customerTags,
+                            purchaseCount = uiState.purchaseCount,
+                            totalSpent = uiState.totalSpent,
                         )
                     }
 
@@ -184,7 +191,16 @@ fun ChatDetailScreen(
 private fun ConversationBanner(
     peerLabel: String,
     peerUserId: String,
+    customerLevel: String?,
+    customerTags: List<String>,
+    purchaseCount: Int,
+    totalSpent: Double,
 ) {
+    val summaryTags = buildList {
+        customerLevel?.takeIf { it.isNotBlank() }?.let { add(it) }
+        customerTags.filter { it.isNotBlank() }.forEach { add(it) }
+    }.distinct().take(5)
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
@@ -192,7 +208,7 @@ private fun ConversationBanner(
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = peerLabel.ifBlank { "买家会话" },
@@ -200,7 +216,7 @@ private fun ConversationBanner(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "当前窗口展示完整聊天记录，AI、人工和买家消息都按发送方区分显示。",
+                text = "当前窗口展示完整聊天记录，买家、AI 和人工消息按发送方区分显示。",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted,
             )
@@ -209,6 +225,24 @@ private fun ConversationBanner(
                 style = MaterialTheme.typography.bodySmall,
                 color = TextMuted,
             )
+            if (summaryTags.isNotEmpty() || purchaseCount > 0 || totalSpent > 0) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    summaryTags.forEach { tag ->
+                        StatusChip(text = tag, color = BrandBlue)
+                    }
+                    if (purchaseCount > 0) {
+                        StatusChip(text = "成交 ${purchaseCount} 次", color = BrandPurple)
+                    }
+                    if (totalSpent > 0) {
+                        StatusChip(text = "累计 ¥${totalSpent.toInt()}", color = BrandBlue)
+                    }
+                }
+            }
         }
     }
 }
@@ -223,7 +257,7 @@ private fun MessageBubbleCard(
         !message.sender_display_name.isNullOrBlank() -> message.sender_display_name
         isInbound -> message.peer_display_name ?: message.peer_nickname ?: fallbackPeerLabel.ifBlank { "买家" }
         message.sender_type == "ai" -> "AI 助理"
-        message.sender_type == "manual" -> message.account_nickname ?: "运营客服"
+        message.sender_type == "manual" -> message.account_nickname ?: "人工客服"
         else -> "系统消息"
     }
     val roleText = when {
@@ -250,7 +284,7 @@ private fun MessageBubbleCard(
     ) {
         if (isInbound) {
             SenderAvatar(
-                text = senderName?.take(1) ?: "买",
+                text = senderName.take(1),
                 background = BrandBlue.copy(alpha = 0.12f),
                 contentColor = BrandBlue,
             )
@@ -280,7 +314,7 @@ private fun MessageBubbleCard(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = senderName ?: "消息发送方",
+                        text = senderName,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = accentColor,
@@ -313,7 +347,7 @@ private fun MessageBubbleCard(
                         color = TextMuted,
                     )
                     Text(
-                        text = formatMessageTime(message.created_at),
+                        text = formatServerTimestamp(message.created_at),
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
                         textAlign = TextAlign.End,
@@ -324,7 +358,7 @@ private fun MessageBubbleCard(
 
         if (!isInbound) {
             SenderAvatar(
-                text = senderName?.take(1) ?: "回",
+                text = senderName.take(1),
                 background = accentColor.copy(alpha = 0.14f),
                 contentColor = accentColor,
             )
@@ -352,9 +386,4 @@ private fun SenderAvatar(
             style = MaterialTheme.typography.labelLarge,
         )
     }
-}
-
-private fun formatMessageTime(raw: String?): String {
-    if (raw.isNullOrBlank()) return "--:--"
-    return raw.replace("T", " ").replace("Z", "").takeLast(8).take(5)
 }

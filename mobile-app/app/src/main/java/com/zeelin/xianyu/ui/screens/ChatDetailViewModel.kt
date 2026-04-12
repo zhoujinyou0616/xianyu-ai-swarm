@@ -49,10 +49,23 @@ class ChatDetailViewModel @Inject constructor(
                 }
                 return@launch
             }
+
+            val segmentCarrier = messages.lastOrNull {
+                it.customer_tags.isNotEmpty() || !it.customer_level.isNullOrBlank()
+            }
+            val resolvedPeerLabel = segmentCarrier?.peer_display_name
+                ?: segmentCarrier?.peer_nickname
+                ?: _uiState.value.peerLabel
+
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     messages = messages,
+                    peerLabel = resolvedPeerLabel,
+                    customerLevel = segmentCarrier?.customer_level,
+                    customerTags = segmentCarrier?.customer_tags.orEmpty(),
+                    purchaseCount = segmentCarrier?.purchase_count ?: 0,
+                    totalSpent = segmentCarrier?.total_spent ?: 0.0,
                 )
             }
         }
@@ -87,6 +100,10 @@ data class ChatDetailUiState(
     val conversationId: String = "",
     val peerUserId: String = "",
     val peerLabel: String = "",
+    val customerLevel: String? = null,
+    val customerTags: List<String> = emptyList(),
+    val purchaseCount: Int = 0,
+    val totalSpent: Double = 0.0,
     val messages: List<RemoteMessage> = emptyList(),
     val errorMessage: String? = null,
 )

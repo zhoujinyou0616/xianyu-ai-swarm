@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import com.zeelin.xianyu.client.RemoteAccount
 import com.zeelin.xianyu.data.preferences.CompanionConfig
 import com.zeelin.xianyu.data.repository.AdminRepository
-import com.zeelin.xianyu.service.XianyuAccessibilityService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +29,6 @@ class AccountsViewModel @Inject constructor(
                     it.copy(
                         config = config,
                         isPaired = config.isPaired,
-                        accessibilityEnabled = XianyuAccessibilityService.isRunning,
                     )
                 }
                 if (config.isPaired) {
@@ -79,7 +77,6 @@ class AccountsViewModel @Inject constructor(
                     isLoading = false,
                     backendHealth = mapHealthStatus(health),
                     accounts = accounts,
-                    accessibilityEnabled = XianyuAccessibilityService.isRunning,
                 )
             }
         }
@@ -159,7 +156,9 @@ class AccountsViewModel @Inject constructor(
                     errorMessage = result.exceptionOrNull()?.message,
                     successMessage = if (result.isSuccess) {
                         if (start) "已发送账号启动指令" else "已发送账号停止指令"
-                    } else null,
+                    } else {
+                        null
+                    },
                 )
             }
             if (result.isSuccess) {
@@ -180,7 +179,6 @@ data class AccountsUiState(
     val isLoading: Boolean = false,
     val isPairing: Boolean = false,
     val isPaired: Boolean = false,
-    val accessibilityEnabled: Boolean = false,
     val backendHealth: String = "未连接",
     val workingAccountId: String? = null,
     val config: CompanionConfig = CompanionConfig(),

@@ -67,7 +67,7 @@ fun AiReplyScreen(
                     Column {
                         Text("AI 回复配置", fontWeight = FontWeight.Bold)
                         Text(
-                            text = "中文化配置页，模型厂商下拉选择，地址自动带出",
+                            text = "手机端只保留与账号、回复模式和模型配置直接相关的设置。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -103,7 +103,7 @@ fun AiReplyScreen(
             item {
                 SectionCard(
                     title = "管理账号",
-                    subtitle = "切换当前店铺后，下面的模式和模型配置会同步到对应账号。",
+                    subtitle = "切换当前店铺后，下面的回复模式和模型配置会同步到对应账号。",
                 ) {
                     Row(
                         modifier = Modifier
@@ -128,8 +128,8 @@ fun AiReplyScreen(
 
             item {
                 SectionCard(
-                    title = "账号与使用人",
-                    subtitle = "账号显示名用于消息和会话展示，使用人信息保存在手机端，方便多人运营时区分。",
+                    title = "当前账号",
+                    subtitle = "这里仅保留与 AI 回复直接相关的账号展示信息。",
                 ) {
                     val selectedAccount = uiState.accounts.firstOrNull { it.id == uiState.selectedAccountId }
                     OutlinedTextField(
@@ -147,33 +147,6 @@ fun AiReplyScreen(
                     ) {
                         Icon(Icons.Default.Save, contentDescription = null)
                         Text("保存账号信息")
-                    }
-
-                    OutlinedTextField(
-                        value = uiState.userProfile.operatorName,
-                        onValueChange = { viewModel.updateUserProfile(operatorName = it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("使用人姓名") },
-                        placeholder = { Text("例如：运营小林") },
-                    )
-                    OutlinedTextField(
-                        value = uiState.userProfile.teamName,
-                        onValueChange = { viewModel.updateUserProfile(teamName = it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("团队 / 公司") },
-                        placeholder = { Text("例如：售前支持组") },
-                    )
-                    OutlinedTextField(
-                        value = uiState.userProfile.notes,
-                        onValueChange = { viewModel.updateUserProfile(notes = it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("使用备注") },
-                        placeholder = { Text("补充说明当前账号的使用场景") },
-                        minLines = 3,
-                    )
-                    Button(onClick = viewModel::saveUserProfile, enabled = !uiState.isSaving) {
-                        Icon(Icons.Default.Save, contentDescription = null)
-                        Text("保存用户信息")
                     }
                 }
             }
@@ -216,7 +189,7 @@ fun AiReplyScreen(
             item {
                 SectionCard(
                     title = "模型配置",
-                    subtitle = "先选国内主流厂商，再选模型。模型地址会自动填入，你只需填写密钥并确认模型。",
+                    subtitle = "先选国内模型厂商，再选模型。地址会自动带出，也支持手动调整。",
                 ) {
                     ExposedDropdownMenuBox(
                         expanded = providerExpanded,
@@ -253,7 +226,7 @@ fun AiReplyScreen(
                         onValueChange = { viewModel.updateLlmDraft(baseUrl = it) },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("模型地址") },
-                        placeholder = { Text("选择厂商后自动填入，也支持手动调整") },
+                        placeholder = { Text("选择厂商后自动填充，也支持手动修改") },
                     )
                     OutlinedTextField(
                         value = uiState.llmSettings.llm_api_key,
@@ -313,7 +286,7 @@ fun AiReplyScreen(
                                 .fillMaxWidth()
                                 .menuAnchor(),
                             label = { Text("深度模型") },
-                            placeholder = { Text("用于复杂问答、长文本和议价策略") },
+                            placeholder = { Text("用于复杂问答、长文本和议价话术") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = deepModelExpanded) },
                         )
                         ExposedDropdownMenu(
@@ -351,7 +324,7 @@ fun AiReplyScreen(
             item {
                 SectionCard(
                     title = "新增自定义模型",
-                    subtitle = "如果常用模型不在下拉列表里，可以手动补充。新增后会进入模型下拉选项。",
+                    subtitle = "如果常用模型不在列表里，可以手动补充，新增后会进入下拉选项。",
                 ) {
                     OutlinedTextField(
                         value = uiState.customModelDraft.providerName,
@@ -409,7 +382,7 @@ fun AiReplyScreen(
             item {
                 SectionCard(
                     title = "提示词摘要",
-                    subtitle = "手机端保留后台提示词内容，方便快速排查回复异常。",
+                    subtitle = "手机端保留后台提示词摘要，方便快速排查回复异常。",
                 ) {}
             }
 
