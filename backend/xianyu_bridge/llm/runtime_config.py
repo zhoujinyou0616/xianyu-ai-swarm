@@ -44,15 +44,19 @@ LLM_PROVIDER_CATALOG: list[dict[str, Any]] = [
     {
         "key": "zhipu",
         "name": "智谱 GLM",
-        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "base_url": "https://open.bigmodel.cn/api/coding/paas/v4",
         "models": {
             "fast": [
-                {"value": "glm-4-flash", "label": "GLM-4 Flash"},
-                {"value": "glm-4-air", "label": "GLM-4 Air"},
+                {"value": "glm-4-flash", "label": "GLM-4 Flash (免费)"},
+                {"value": "glm-4.7", "label": "GLM-4.7"},
+                {"value": "glm-5", "label": "GLM-5"},
+                {"value": "glm-5-turbo", "label": "GLM-5 Turbo"},
             ],
             "deep": [
-                {"value": "glm-4-plus", "label": "GLM-4 Plus"},
-                {"value": "glm-4-flash", "label": "GLM-4 Flash"},
+                {"value": "glm-5", "label": "GLM-5"},
+                {"value": "glm-5-turbo", "label": "GLM-5 Turbo"},
+                {"value": "glm-4.7", "label": "GLM-4.7"},
+                {"value": "glm-4-flash", "label": "GLM-4 Flash (免费)"},
             ],
         },
     },
@@ -254,6 +258,16 @@ def normalize_llm_runtime_config(
     existing = existing_config or {}
 
     provider_key = str(body.get("provider_key") or existing.get("provider_key") or "").strip()
+    # Mobile app sends llm_base_url without provider_key; infer from base URL
+    if not provider_key:
+        mobile_base_url = str(body.get("llm_base_url") or "").strip()
+        if mobile_base_url:
+            for pk, pv in get_llm_provider_map().items():
+                if pv.get("base_url", "").rstrip("/") == mobile_base_url.rstrip("/"):
+                    provider_key = pk
+                    break
+        if not provider_key:
+            provider_key = str(existing.get("provider_key") or "").strip()
     if not provider_key:
         raise ValueError("请先选择模型厂商")
 
@@ -262,13 +276,13 @@ def normalize_llm_runtime_config(
     if not provider:
         raise ValueError("模型厂商不存在")
 
-    base_url = str(body.get("base_url") or "").strip()
+    base_url = str(body.get("base_url") or body.get("llm_base_url") or "").strip()
     if not base_url:
         base_url = str(existing.get("base_url") or provider.get("base_url") or "").strip()
     if not base_url:
         raise ValueError("请填写模型服务地址")
 
-    api_key = str(body.get("api_key") or "").strip()
+    api_key = str(body.get("api_key") or body.get("llm_api_key") or "").strip()
     preserve_existing_key = bool(body.get("preserve_existing_key", True))
     if not api_key and preserve_existing_key:
         api_key = str(existing.get("api_key") or "").strip()
@@ -278,8 +292,8 @@ def normalize_llm_runtime_config(
     fast_model_mode = str(body.get("fast_model_mode") or existing.get("fast_model_mode") or "preset").strip()
     deep_model_mode = str(body.get("deep_model_mode") or existing.get("deep_model_mode") or "preset").strip()
 
-    model_fast = str(body.get("model_fast") or "").strip()
-    model_deep = str(body.get("model_deep") or "").strip()
+    model_fast = str(body.get("model_fast") or body.get("llm_model_fast") or "").strip()
+    model_deep = str(body.get("model_deep") or body.get("llm_model_deep") or "").strip()
     if not model_fast:
         model_fast = str(existing.get("model_fast") or "").strip()
     if not model_deep:

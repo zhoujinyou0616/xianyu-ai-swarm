@@ -7,6 +7,7 @@ backend_root = Path.cwd()
 packaging_root = backend_root / "packaging" / "windows"
 workspace_root = backend_root.parent
 package_zip = workspace_root / "artifacts" / "windows-service" / "XianyuAICustomerService-Package.zip"
+icon_path = backend_root / "venv" / "Lib" / "site-packages" / "PyInstaller" / "bootloader" / "images" / "icon-windowed.ico"
 
 a = Analysis(
     [str(packaging_root / "installer_entry.py")],
@@ -35,5 +36,6 @@ exe = EXE(
     upx=False,
     console=False,
     uac_admin=True,
+    icon=str(icon_path),
     onefile=True,
 )

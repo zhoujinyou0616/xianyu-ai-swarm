@@ -26,6 +26,7 @@ from .fast_reply import FastReplyHandler, MessageContext as FastContext
 from .memory import MemoryHandler, CustomerProfile, ProductKnowledge
 from .negotiation import NegotiationHandler, MessageContext as NegContext
 from .router import IntentResult, Router
+from .sanitizer import sanitize_reply, safe_fallback_reply
 from .sender import ReplyResult as SenderReplyResult
 from .sender import SenderHandler
 
@@ -220,6 +221,16 @@ class MessagePipeline:
                     )
 
                 if reply and reply.text:
+                    sanitized = sanitize_reply(reply.text)
+                    if not sanitized.clean:
+                        logger.warning(
+                            "Blocked leaked prompt content (reason={}), "
+                            "using safe fallback: {}",
+                            sanitized.reason,
+                            message.conversation_id,
+                        )
+                        reply.text = safe_fallback_reply(reply.track, reply.text)
+
                     if slot and slot.ws:
                         self.sender.send_message_fn = slot.send_message
                     await self.sender.send_and_record(
@@ -812,7 +823,16 @@ class MessagePipeline:
                 max_tokens=200,
                 timeout=8,
             )
-            return reply.strip()
+            reply = reply.strip()
+            sanitized = sanitize_reply(reply)
+            if not sanitized.clean:
+                logger.warning(
+                    "Deep reply blocked by sanitizer (reason={}): {:.80}",
+                    sanitized.reason,
+                    reply,
+                )
+                return ""
+            return reply
         except Exception as exc:
             logger.error(f"Deep reply generation failed: {exc}")
             return ""

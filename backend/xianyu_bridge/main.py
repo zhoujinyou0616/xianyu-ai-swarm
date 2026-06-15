@@ -27,6 +27,8 @@ from .llm.runtime_config import read_llm_runtime_config
 from .account_manager import AccountManager
 from .pipeline import MessagePipeline
 from .http_api import create_app
+from .openziti_support import install_openziti_monkeypatch
+from .cloudflare_tunnel import start_tunnel, stop_tunnel, wait_for_tunnel_url, get_tunnel_url
 
 
 # 配置日志
@@ -136,6 +138,9 @@ async def main():
         account_manager=account_manager,
         pipeline=pipeline,
     )
+    product_scheduler = getattr(app.state, "product_scheduler", None)
+    if product_scheduler:
+        product_scheduler.start()
 
     # 8. 异步启动所有账号（不阻塞 HTTP API）
     async def _start_accounts_later():
@@ -151,30 +156,57 @@ async def main():
     asyncio.create_task(_start_accounts_later())
 
     import uvicorn
-    config = uvicorn.Config(
+
+    openziti_runtime = install_openziti_monkeypatch(settings)
+
+    # Start Cloudflare Tunnel if enabled (replaces OpenZiti for cross-network access)
+    if settings.cloudflare_tunnel_enabled:
+        logger.info("Starting Cloudflare Tunnel...")
+        start_tunnel(settings.bridge_port)
+        tunnel_url = await wait_for_tunnel_url(timeout=30)
+        if tunnel_url:
+            logger.info("Cloudflare Tunnel ready: {}", tunnel_url)
+            # Auto-set the public base URL so pairing uses the tunnel
+            if not settings.bridge_public_base_url:
+                settings.bridge_public_base_url = tunnel_url
+                logger.info("Auto-configured bridge_public_base_url = {}", tunnel_url)
+        else:
+            logger.warning("Cloudflare Tunnel did not produce a URL within 30s")
+
+    servers: list[uvicorn.Server] = []
+    primary_config = uvicorn.Config(
         app,
         host=settings.bridge_host,
         port=settings.bridge_port,
         log_level="info",
         access_log=True,
     )
-    server = uvicorn.Server(config)
+    servers.append(uvicorn.Server(primary_config))
+
+    if not openziti_runtime["installed"] and openziti_runtime["enabled"]:
+        logger.warning("OpenZiti listener was not started: {}", openziti_runtime["reason"])
 
     # 9. 优雅关闭
     def signal_handler(sig, frame):
         logger.info("Received shutdown signal, stopping...")
-        asyncio.create_task(shutdown(account_manager, server))
+        asyncio.create_task(shutdown(account_manager, servers, product_scheduler))
 
     signal.signal(signal.SIGINT, signal_handler)
     signal.signal(signal.SIGTERM, signal_handler)
 
     # 启动服务器
-    await server.serve()
+    await asyncio.gather(*(server.serve() for server in servers))
 
 
-async def shutdown(account_manager: AccountManager, server):
+async def shutdown(account_manager: AccountManager, servers, product_scheduler=None):
     """优雅关闭"""
     logger.info("Shutting down xianyu-bridge...")
+
+    stop_tunnel()
+
+    if product_scheduler:
+        logger.info("Stopping product operation scheduler...")
+        await product_scheduler.stop()
 
     # 停止所有账号
     logger.info("Stopping all accounts...")
@@ -183,7 +215,8 @@ async def shutdown(account_manager: AccountManager, server):
 
     # 停止服务器
     logger.info("Stopping HTTP server...")
-    server.should_exit = True
+    for server in servers:
+        server.should_exit = True
 
     logger.info("Shutdown complete")
 

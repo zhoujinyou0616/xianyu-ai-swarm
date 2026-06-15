@@ -23,10 +23,12 @@ class BridgeClient @Inject constructor() {
     private var apiService: BridgeApiService? = null
     private var baseUrl: String = ""
     private var authToken: String = ""
+    private var transportMode: String = "direct"
 
-    fun initialize(url: String, token: String = authToken) {
-        baseUrl = normalizeBaseUrl(url)
-        authToken = token
+    fun initialize(config: BridgeConnectionConfig) {
+        baseUrl = normalizeBaseUrl(config.baseUrl)
+        authToken = config.authToken
+        transportMode = config.transportMode.ifBlank { "direct" }
 
         val loggingInterceptor = HttpLoggingInterceptor { message ->
             Timber.d("Bridge API: $message")
@@ -42,13 +44,21 @@ class BridgeClient @Inject constructor() {
             chain.proceed(requestBuilder.build())
         }
 
-        val client = OkHttpClient.Builder()
+        val clientBuilder = OkHttpClient.Builder()
             .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
-            .build()
+
+        if (transportMode == "openziti") {
+            val openzitiConfig = requireNotNull(config.openziti) {
+                "OpenZiti transport requires an OpenZiti runtime configuration"
+            }
+            ZitiTransportManager.apply(clientBuilder, openzitiConfig)
+        }
+
+        val client = clientBuilder.build()
 
         apiService = Retrofit.Builder()
             .baseUrl(baseUrl)
@@ -58,9 +68,20 @@ class BridgeClient @Inject constructor() {
             .create(BridgeApiService::class.java)
     }
 
+    fun initialize(url: String, token: String = authToken) {
+        initialize(
+            BridgeConnectionConfig(
+                baseUrl = url,
+                authToken = token,
+            ),
+        )
+    }
+
     fun configuredBaseUrl(): String = baseUrl
 
     fun configuredToken(): String = authToken
+
+    fun configuredTransportMode(): String = transportMode
 
     suspend fun getHealth(): Result<HealthResponse> = runApi("health") {
         requireService().getHealth()
@@ -128,6 +149,10 @@ class BridgeClient @Inject constructor() {
 
     suspend fun getPrompts(): Result<PromptListResponse> = runApi("prompts") {
         requireService().getPrompts()
+    }
+
+    suspend fun updatePrompt(name: String, content: String): Result<Map<String, String>> = runApi("update prompt") {
+        requireService().updatePrompt(name, mapOf("content" to content))
     }
 
     suspend fun claimMobilePairing(request: ClaimMobilePairingRequest): Result<ClaimMobilePairingResponse> =
@@ -238,6 +263,12 @@ interface BridgeApiService {
 
     @GET("api/prompts")
     suspend fun getPrompts(): PromptListResponse
+
+    @PUT("api/prompts/{name}")
+    suspend fun updatePrompt(
+        @Path("name") name: String,
+        @Body body: Map<String, String>,
+    ): Map<String, String>
 
     @POST("api/mobile/pairing/claim")
     suspend fun claimMobilePairing(@Body request: ClaimMobilePairingRequest): ClaimMobilePairingResponse

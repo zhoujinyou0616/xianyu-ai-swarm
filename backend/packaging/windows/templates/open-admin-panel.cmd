@@ -1,2 +1,3 @@
 @echo off
-start "" http://127.0.0.1:13000/
+setlocal
+start "" "%~dp0XianyuAdminPanel.exe"

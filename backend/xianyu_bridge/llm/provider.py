@@ -87,11 +87,10 @@ class LLMProviderConfig:
             return text
 
         reasoning = self._coerce_message_text(getattr(choice.message, "reasoning_content", None))
-        finish_reason = getattr(choice, "finish_reason", None)
         if reasoning:
-            raise RuntimeError(
-                f"LLM returned empty content (model={model}, finish_reason={finish_reason}, reasoning_only=true)"
-            )
+            return reasoning
+
+        finish_reason = getattr(choice, "finish_reason", None)
         raise RuntimeError(
             f"LLM returned empty content (model={model}, finish_reason={finish_reason})"
         )

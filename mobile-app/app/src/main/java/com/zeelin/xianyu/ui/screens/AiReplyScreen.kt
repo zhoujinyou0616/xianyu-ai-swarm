@@ -1,29 +1,40 @@
 package com.zeelin.xianyu.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -35,7 +46,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,8 +71,6 @@ fun AiReplyScreen(
     val providers = providerPresets(uiState.customModels)
     val modelOptions = modelChoices(uiState.selectedProviderKey, uiState.customModels)
     var providerExpanded by remember { mutableStateOf(false) }
-    var fastModelExpanded by remember { mutableStateOf(false) }
-    var deepModelExpanded by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -100,6 +112,7 @@ fun AiReplyScreen(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // ── 账号管理 ──
             item {
                 SectionCard(
                     title = "管理账号",
@@ -126,6 +139,7 @@ fun AiReplyScreen(
                 }
             }
 
+            // ── 当前账号 ──
             item {
                 SectionCard(
                     title = "当前账号",
@@ -151,6 +165,7 @@ fun AiReplyScreen(
                 }
             }
 
+            // ── 自动回复模式 ──
             item {
                 SectionCard(
                     title = "自动回复模式",
@@ -186,11 +201,13 @@ fun AiReplyScreen(
                 }
             }
 
+            // ── 模型配置（合并：厂商 + 可编辑模型 + 自定义模型） ──
             item {
                 SectionCard(
                     title = "模型配置",
-                    subtitle = "先选国内模型厂商，再选模型。地址会自动带出，也支持手动调整。",
+                    subtitle = "选择厂商或直接输入模型名称，支持手动填写新上线的模型。",
                 ) {
+                    // 厂商选择
                     ExposedDropdownMenuBox(
                         expanded = providerExpanded,
                         onExpandedChange = { providerExpanded = !providerExpanded },
@@ -236,140 +253,100 @@ fun AiReplyScreen(
                         placeholder = { Text("请输入对应厂商的 API Key") },
                     )
 
-                    ExposedDropdownMenuBox(
-                        expanded = fastModelExpanded,
-                        onExpandedChange = { fastModelExpanded = !fastModelExpanded },
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.llmSettings.llm_model_fast,
-                            onValueChange = { viewModel.updateLlmDraft(fastModel = it) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(),
-                            label = { Text("快速模型") },
-                            placeholder = { Text("用于日常快速回复") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = fastModelExpanded) },
-                        )
-                        ExposedDropdownMenu(
-                            expanded = fastModelExpanded,
-                            onDismissRequest = { fastModelExpanded = false },
-                        ) {
-                            modelOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(option.modelName)
-                                            Text(
-                                                text = option.providerLabel,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        fastModelExpanded = false
-                                        viewModel.selectFastModel(option)
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    // 可编辑的快速模型
+                    EditableModelField(
+                        value = uiState.llmSettings.llm_model_fast,
+                        onValueChange = { viewModel.updateLlmDraft(fastModel = it) },
+                        label = "快速模型",
+                        placeholder = "输入或选择快速模型",
+                        suggestions = modelOptions,
+                        onSelect = { viewModel.selectFastModel(it) },
+                    )
 
-                    ExposedDropdownMenuBox(
-                        expanded = deepModelExpanded,
-                        onExpandedChange = { deepModelExpanded = !deepModelExpanded },
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.llmSettings.llm_model_deep,
-                            onValueChange = { viewModel.updateLlmDraft(deepModel = it) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor(),
-                            label = { Text("深度模型") },
-                            placeholder = { Text("用于复杂问答、长文本和议价话术") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = deepModelExpanded) },
-                        )
-                        ExposedDropdownMenu(
-                            expanded = deepModelExpanded,
-                            onDismissRequest = { deepModelExpanded = false },
-                        ) {
-                            modelOptions.forEach { option ->
-                                DropdownMenuItem(
-                                    text = {
-                                        Column {
-                                            Text(option.modelName)
-                                            Text(
-                                                text = option.providerLabel,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        deepModelExpanded = false
-                                        viewModel.selectDeepModel(option)
-                                    },
-                                )
-                            }
-                        }
-                    }
+                    // 可编辑的深度模型
+                    EditableModelField(
+                        value = uiState.llmSettings.llm_model_deep,
+                        onValueChange = { viewModel.updateLlmDraft(deepModel = it) },
+                        label = "深度模型",
+                        placeholder = "输入或选择深度模型",
+                        suggestions = modelOptions,
+                        onSelect = { viewModel.selectDeepModel(it) },
+                    )
 
                     Button(onClick = viewModel::saveLlmSettings, enabled = !uiState.isSaving) {
                         Icon(Icons.Default.Save, contentDescription = null)
                         Text("保存模型配置")
                     }
-                }
-            }
 
-            item {
-                SectionCard(
-                    title = "新增自定义模型",
-                    subtitle = "如果常用模型不在列表里，可以手动补充，新增后会进入下拉选项。",
-                ) {
-                    OutlinedTextField(
-                        value = uiState.customModelDraft.providerName,
-                        onValueChange = { viewModel.updateCustomModelDraft(providerName = it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("厂商名称") },
-                        placeholder = { Text("例如：内部网关 / 企业代理") },
-                    )
-                    OutlinedTextField(
-                        value = uiState.customModelDraft.baseUrl,
-                        onValueChange = { viewModel.updateCustomModelDraft(baseUrl = it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("模型地址") },
-                        placeholder = { Text("请输入完整兼容地址") },
-                    )
-                    OutlinedTextField(
-                        value = uiState.customModelDraft.modelName,
-                        onValueChange = { viewModel.updateCustomModelDraft(modelName = it) },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("模型名称") },
-                        placeholder = { Text("例如：my-company-chat") },
-                    )
-                    Button(onClick = viewModel::addCustomModel, enabled = !uiState.isSaving) {
-                        Text("加入模型库")
-                    }
-
-                    if (uiState.customModels.isEmpty()) {
+                    // ── 自定义模型（可折叠子区域） ──
+                    Divider(modifier = Modifier.padding(vertical = 8.dp))
+                    var customExpanded by remember { mutableStateOf(false) }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { customExpanded = !customExpanded },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Text(
-                            text = "当前还没有自定义模型。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            "自定义模型",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                    } else {
+                        Icon(
+                            if (customExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    AnimatedVisibility(visible = customExpanded) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            uiState.customModels.forEach { custom ->
-                                CustomModelRow(
-                                    model = custom,
-                                    onRemove = { viewModel.removeCustomModel(custom.stableId) },
+                            OutlinedTextField(
+                                value = uiState.customModelDraft.providerName,
+                                onValueChange = { viewModel.updateCustomModelDraft(providerName = it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("厂商名称") },
+                                placeholder = { Text("例如：内部网关 / 企业代理") },
+                            )
+                            OutlinedTextField(
+                                value = uiState.customModelDraft.baseUrl,
+                                onValueChange = { viewModel.updateCustomModelDraft(baseUrl = it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("模型地址") },
+                                placeholder = { Text("请输入完整兼容地址") },
+                            )
+                            OutlinedTextField(
+                                value = uiState.customModelDraft.modelName,
+                                onValueChange = { viewModel.updateCustomModelDraft(modelName = it) },
+                                modifier = Modifier.fillMaxWidth(),
+                                label = { Text("模型名称") },
+                                placeholder = { Text("例如：my-company-chat") },
+                            )
+                            Button(onClick = viewModel::addCustomModel, enabled = !uiState.isSaving) {
+                                Text("加入模型库")
+                            }
+                            if (uiState.customModels.isEmpty()) {
+                                Text(
+                                    text = "当前还没有自定义模型。",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
+                            } else {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    uiState.customModels.forEach { custom ->
+                                        CustomModelRow(
+                                            model = custom,
+                                            onRemove = { viewModel.removeCustomModel(custom.stableId) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
 
+            // ── 状态消息 ──
             item {
                 uiState.successMessage?.let {
                     Text(text = it, color = BrandBlue, style = MaterialTheme.typography.bodySmall)
@@ -379,20 +356,142 @@ fun AiReplyScreen(
                 }
             }
 
+            // ── 提示词管理（可折叠编辑） ──
             item {
                 SectionCard(
-                    title = "提示词摘要",
-                    subtitle = "手机端保留后台提示词摘要，方便快速排查回复异常。",
+                    title = "提示词管理",
+                    subtitle = "点击展开编辑，保存后即时生效。",
                 ) {}
             }
 
             items(uiState.prompts.toList(), key = { it.first }) { (name, content) ->
-                SectionCard(
-                    title = promptLabel(name),
-                    subtitle = content.take(120).ifBlank { "当前模板为空" },
-                ) {
-                    LabeledValue("模板名", name)
-                    LabeledValue("长度", "${content.length} 字")
+                val isExpanded = name in uiState.promptExpanded
+                val editContent = uiState.promptEdits[name] ?: content
+
+                SectionCard(title = promptLabel(name)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewModel.togglePromptExpanded(name) },
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = if (isExpanded) "点击收起" else content.take(80).ifBlank { "点击展开编辑" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+
+                    AnimatedVisibility(visible = isExpanded) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            OutlinedTextField(
+                                value = editContent,
+                                onValueChange = { viewModel.updatePromptDraft(name, it) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 120.dp)
+                                    .verticalScroll(rememberScrollState()),
+                                label = { Text(promptLabel(name)) },
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${editContent.length} 字",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Button(
+                                    onClick = { viewModel.savePrompt(name) },
+                                    enabled = uiState.promptSaving != name,
+                                ) {
+                                    if (uiState.promptSaving == name) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(16.dp),
+                                            strokeWidth = 2.dp,
+                                        )
+                                    }
+                                    Text("保存")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EditableModelField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    suggestions: List<ModelChoice>,
+    onSelect: (ModelChoice) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    val filtered = suggestions.filter {
+        value.isBlank() || it.modelName.contains(value, ignoreCase = true)
+    }
+
+    Box(modifier = modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {
+                onValueChange(it)
+                expanded = it.isNotEmpty() || suggestions.isNotEmpty()
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focusState ->
+                    if (focusState.isFocused && suggestions.isNotEmpty()) {
+                        expanded = true
+                    }
+                },
+            label = { Text(label) },
+            placeholder = { Text(placeholder) },
+            singleLine = true,
+        )
+        if (expanded && filtered.isNotEmpty()) {
+            androidx.compose.material3.DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                modifier = Modifier.fillMaxWidth(0.9f),
+            ) {
+                filtered.forEach { option ->
+                    DropdownMenuItem(
+                        text = {
+                            Column {
+                                Text(option.modelName)
+                                Text(
+                                    text = option.providerLabel,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        },
+                        onClick = {
+                            expanded = false
+                            onSelect(option)
+                            focusManager.clearFocus()
+                        },
+                    )
                 }
             }
         }

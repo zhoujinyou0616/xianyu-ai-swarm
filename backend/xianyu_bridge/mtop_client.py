@@ -30,8 +30,8 @@ GOOFISH_IM_REFERER = "https://www.goofish.com/im"
 GOOFISH_MTOP_BASE = "https://h5api.m.goofish.com"
 GOOFISH_WS_URL = "wss://wss-goofish.dingtalk.com/"
 DEFAULT_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 )
 MTOP_APP_KEY = "34839810"
 MTOP_JSV = "2.7.2"

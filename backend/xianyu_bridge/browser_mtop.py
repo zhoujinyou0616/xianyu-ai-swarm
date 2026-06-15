@@ -1,9 +1,9 @@
 """
 Browser-backed MTOP calls.
 
-This module can reuse an existing CDP browser when available, and can also
-launch a temporary Playwright browser with injected DB cookies as a fallback.
-That removes the previous hard dependency on an externally started browser.
+Primary: reuse an existing CDP browser.
+Fallback: launch the user's REAL Chrome/Edge with their profile + CDP,
+so requests carry the full browser fingerprint and cookies.
 """
 
 from __future__ import annotations
@@ -11,8 +11,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
 
 from loguru import logger
 
@@ -74,16 +80,125 @@ def _cookie_payloads(raw_cookie: str | None) -> list[dict]:
     return cookies
 
 
+def _candidate_browsers() -> list[tuple[str, Path, Path]]:
+    """Find the user's Chrome or Edge installation and profile directory."""
+    local = Path.home() / "AppData" / "Local"
+    candidates = []
+    # Chrome: AppData (user install) or Program Files (system install)
+    for chrome_exe in [
+        local / "Google" / "Chrome" / "Application" / "chrome.exe",
+        Path("C:/Program Files/Google/Chrome/Application/chrome.exe"),
+        Path("C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"),
+    ]:
+        if chrome_exe.exists():
+            candidates.append(("chrome", chrome_exe, local / "Google" / "Chrome" / "User Data"))
+            break
+    # Edge: AppData (user install) or Program Files (system install)
+    for edge_exe in [
+        local / "Microsoft" / "Edge" / "Application" / "msedge.exe",
+        Path("C:/Program Files/Microsoft/Edge/Application/msedge.exe"),
+        Path("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"),
+    ]:
+        if edge_exe.exists():
+            candidates.append(("edge", edge_exe, local / "Microsoft" / "Edge" / "User Data"))
+            break
+    return candidates
+
+
+def _cdp_ready(cdp_url: str) -> bool:
+    import urllib.request
+    import urllib.error
+    try:
+        with urllib.request.urlopen(f"{cdp_url}/json/version", timeout=2) as resp:
+            return resp.status == 200
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return False
+
+
+async def _wait_for_cdp(cdp_url: str, timeout_seconds: int = 20) -> bool:
+    deadline = time.time() + timeout_seconds
+    while time.time() < deadline:
+        if await asyncio.to_thread(_cdp_ready, cdp_url):
+            return True
+        await asyncio.sleep(1)
+    return False
+
+
+def _launch_real_browser_cdp(cdp_url: str) -> subprocess.Popen | None:
+    """Launch the user's real Chrome/Edge with their profile and CDP enabled."""
+    if _cdp_ready(cdp_url):
+        return None
+
+    parsed = urlparse(cdp_url)
+    port = parsed.port or 18800
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+    for browser_name, executable, profile_root in _candidate_browsers():
+        if not executable.exists() or not profile_root.exists():
+            continue
+
+        # Copy profile to temp dir so we don't lock the user's original profile
+        tmp_root = Path(tempfile.mkdtemp(prefix=f"xianyu-mtop-{browser_name}-"))
+        try:
+            # Copy essential profile files
+            dst_default = tmp_root / "Default"
+            dst_default.mkdir(parents=True, exist_ok=True)
+            (dst_default / "Network").mkdir(parents=True, exist_ok=True)
+
+            copy_pairs = [
+                (profile_root / "Local State", tmp_root / "Local State"),
+                (profile_root / "Default" / "Network" / "Cookies", dst_default / "Network" / "Cookies"),
+                (profile_root / "Default" / "Preferences", dst_default / "Preferences"),
+                (profile_root / "Default" / "Secure Preferences", dst_default / "Secure Preferences"),
+                (profile_root / "Default" / "Login Data", dst_default / "Login Data"),
+                (profile_root / "Default" / "Web Data", dst_default / "Web Data"),
+            ]
+            for src, dst in copy_pairs:
+                if src.exists():
+                    shutil.copy2(src, dst)
+
+            cmd = [
+                str(executable),
+                "--headless=new",
+                "--disable-gpu",
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--disable-background-networking",
+                "--disable-extensions",
+                "--profile-directory=Default",
+                f"--remote-debugging-port={port}",
+                f"--user-data-dir={tmp_root}",
+                GOOFISH_ORIGIN,
+            ]
+            proc = subprocess.Popen(
+                cmd,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+            logger.info(f"Launched real {browser_name} with CDP on port {port} (PID={proc.pid})")
+            return proc
+        except Exception as exc:
+            logger.warning(f"Failed to launch {browser_name}: {exc}")
+            if tmp_root.exists():
+                shutil.rmtree(tmp_root, ignore_errors=True)
+            continue
+
+    return None
+
+
 async def _get_goofish_page(
     *,
     raw_cookie: str | None = None,
     cdp_url: str = DEFAULT_CDP_URL,
 ):
-    """Get a goofish page from CDP, or launch a temporary browser with cookies."""
+    """Get a goofish page via CDP — try existing browser, then launch the user's real browser."""
     from playwright.async_api import async_playwright
 
     pw = await async_playwright().start()
+    proc = None
 
+    # Step 1: Try connecting to existing CDP browser
     try:
         browser = await pw.chromium.connect_over_cdp(cdp_url)
         contexts = browser.contexts
@@ -93,29 +208,54 @@ async def _get_goofish_page(
         for ctx in contexts:
             for pg in ctx.pages:
                 if "goofish.com" in (pg.url or ""):
-                    return pw, browser, ctx, pg
+                    return pw, browser, ctx, pg, proc
 
         ctx = contexts[0]
         page = await ctx.new_page()
         await page.goto(GOOFISH_ORIGIN, wait_until="domcontentloaded", timeout=15000)
-        return pw, browser, ctx, page
-    except Exception as cdp_error:
-        logger.info(f"CDP browser unavailable, falling back to temporary browser: {cdp_error}")
+        return pw, browser, ctx, page, proc
+    except Exception:
+        pass
 
-        if not raw_cookie:
-            await pw.stop()
-            raise RuntimeError("browser fallback requires raw_cookie when CDP is unavailable")
+    # Step 2: Launch user's real browser with their profile + CDP
+    proc = await asyncio.to_thread(_launch_real_browser_cdp, cdp_url)
+    if proc:
+        if await _wait_for_cdp(cdp_url, timeout_seconds=20):
+            try:
+                browser = await pw.chromium.connect_over_cdp(cdp_url)
+                contexts = browser.contexts
+                if contexts:
+                    ctx = contexts[0]
+                    # Inject raw_cookie into browser context so goofish session is valid
+                    if raw_cookie:
+                        cookies = _cookie_payloads(raw_cookie)
+                        if cookies:
+                            await ctx.add_cookies(cookies)
+                    for pg in ctx.pages:
+                        if "goofish.com" in (pg.url or ""):
+                            return pw, browser, ctx, pg, proc
+                    page = await ctx.new_page()
+                    await page.goto(GOOFISH_ORIGIN, wait_until="domcontentloaded", timeout=15000)
+                    return pw, browser, ctx, page, proc
+            except Exception as exc:
+                logger.warning(f"Failed to connect to launched browser CDP: {exc}")
 
-        browser = await pw.chromium.launch(headless=True)
-        ctx = await browser.new_context()
-        cookies = _cookie_payloads(raw_cookie)
-        if not cookies:
-            await pw.stop()
-            raise RuntimeError("raw_cookie is empty or unparseable")
+    # Step 3: Last resort — Playwright temporary browser with injected cookies
+    if not raw_cookie:
+        if proc:
+            proc.terminate()
+        await pw.stop()
+        raise RuntimeError("no browser available and no raw_cookie provided")
+
+    logger.warning("Falling back to Playwright temporary browser (may trigger risk control)")
+    browser = await pw.chromium.launch(headless=True)
+    ctx = await browser.new_context()
+    cookies = _cookie_payloads(raw_cookie)
+    if cookies:
         await ctx.add_cookies(cookies)
-        page = await ctx.new_page()
-        await page.goto(GOOFISH_ORIGIN, wait_until="domcontentloaded", timeout=15000)
-        return pw, browser, ctx, page
+    page = await ctx.new_page()
+    await page.goto(GOOFISH_ORIGIN, wait_until="domcontentloaded", timeout=15000)
+    return pw, browser, ctx, page, proc
 
 
 async def _get_h5_token(page, *, raw_cookie: str | None = None) -> str:
@@ -158,9 +298,9 @@ async def _browser_mtop_call(
     cdp_url: str = DEFAULT_CDP_URL,
 ) -> dict:
     """Call MTOP through a browser-backed request context."""
-    pw = browser = ctx = page = None
+    pw = browser = ctx = page = proc = None
     try:
-        pw, browser, ctx, page = await _get_goofish_page(raw_cookie=raw_cookie, cdp_url=cdp_url)
+        pw, browser, ctx, page, proc = await _get_goofish_page(raw_cookie=raw_cookie, cdp_url=cdp_url)
         data_str = json.dumps(data or {}, ensure_ascii=False, separators=(",", ":"))
         for attempt in range(2):
             tk = await _get_h5_token(page, raw_cookie=raw_cookie)
@@ -202,6 +342,15 @@ async def _browser_mtop_call(
             return payload
         raise RuntimeError("browser MTOP token refresh failed")
     finally:
+        if proc:
+            try:
+                proc.terminate()
+                proc.wait(timeout=5)
+            except Exception:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
         if pw:
             try:
                 await pw.stop()

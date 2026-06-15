@@ -131,6 +131,44 @@ class Product(Base):
     )
 
 
+class ProductScheduleTask(Base):
+    """商品远程操作定时任务。"""
+
+    __tablename__ = "product_schedule_tasks"
+    __table_args__ = (
+        Index("idx_product_schedule_due", "status", "execute_at"),
+        Index("idx_product_schedule_product", "product_id", "execute_at"),
+        Index("idx_product_schedule_account", "account_id", "execute_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    account_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    product_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    item_id: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    status: Mapped[str] = mapped_column(
+        String(16),
+        default="pending",
+        nullable=False,
+        index=True,
+    )  # pending/running/success/failed/cancelled
+    execute_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    result_payload: Mapped[str | None] = mapped_column(Text, nullable=True)
+    executed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(),
+        nullable=False,
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(),
+        onupdate=lambda: datetime.now(),
+        nullable=False,
+    )
+
+
 class Customer(Base):
     """客户表"""
 

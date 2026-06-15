@@ -8,3 +8,18 @@ Thumbs.db
 .DS_Store
 .idea/
 .vscode/
+
+# Sensitive credentials (OpenZiti identities, enrollment JWTs)
+backend/ziti-identity/
+
+# Local tooling state
+.claude/
+review-tmp/
+
+# Test & build artifacts
+backend/tmp/
+backend/tests/_artifacts/
+mobile-app/.gradle-codex/
+
+# Patched JAR binaries (rebuild via mobile-app/patch_ziti_jar.py)
+mobile-app/libs/

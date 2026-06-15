@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChatBubbleOutline
-import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.ManageAccounts
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -25,13 +24,11 @@ import com.zeelin.xianyu.ui.screens.AccountsScreen
 import com.zeelin.xianyu.ui.screens.AiReplyScreen
 import com.zeelin.xianyu.ui.screens.ChatDetailScreen
 import com.zeelin.xianyu.ui.screens.MessagesScreen
-import com.zeelin.xianyu.ui.screens.OverviewScreen
 
 sealed class Screen(
     val route: String,
     val label: String,
 ) {
-    data object Overview : Screen("overview", "概览")
     data object Messages : Screen("messages", "消息")
     data object AiReply : Screen("ai_reply", "AI回复")
     data object Accounts : Screen("accounts", "账号")
@@ -46,7 +43,6 @@ sealed class Screen(
 }
 
 private val topLevelScreens = listOf(
-    Screen.Overview,
     Screen.Messages,
     Screen.AiReply,
     Screen.Accounts,
@@ -76,7 +72,6 @@ fun XianyuNavigation() {
                             },
                             icon = {
                                 val icon: ImageVector = when (screen) {
-                                    Screen.Overview -> Icons.Default.Dashboard
                                     Screen.Messages -> Icons.Default.ChatBubbleOutline
                                     Screen.AiReply -> Icons.Default.AutoAwesome
                                     Screen.Accounts -> Icons.Default.ManageAccounts
@@ -93,12 +88,9 @@ fun XianyuNavigation() {
     ) { innerPadding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Overview.route,
+            startDestination = Screen.Messages.route,
             modifier = Modifier.padding(innerPadding),
         ) {
-            composable(Screen.Overview.route) {
-                OverviewScreen()
-            }
             composable(Screen.Messages.route) {
                 MessagesScreen(navController = navController)
             }

@@ -25,6 +25,9 @@ class BargainIntentClassifier:
         (r"(\d+(?:\.\d+)?)\s*(?:元|块)?\s*(?:卖不卖|出不出|给不给|行不行|可以吗|拿不拿|要不要)", "explicit_offer"),
         (r"(?:卖|出|要|拿|给)\s*(\d+(?:\.\d+)?)\s*(?:元|块)", "explicit_offer"),
         (r"(\d+(?:\.\d+)?)\s*(?:元|块)?\s*(?:包邮|免邮)", "shipping_discount"),
+        (r"(\d+(?:\.\d+)?)\s*(?:元|块)?\s*吧\b", "explicit_offer"),
+        (r"(\d+(?:\.\d+)?)\s*(?:后|的话|行的话).*(?:下单|拍|要|买|成交)", "explicit_offer"),
+        (r"(\d+(?:\.\d+)?)\s*(?:元|块)?\s*(?:行|好|中|得|妥)\b", "explicit_offer"),
     ]
     REQUEST_DISCOUNT_PATTERNS = [
         (r"便宜点|便宜一些|便宜点吗|优惠点|优惠一些", "request_discount"),
@@ -50,7 +53,7 @@ class BargainIntentClassifier:
         r"多少钱|什么价|怎么卖|报价",
         r"成色|几成新|电池|参数|尺寸|功能|配置|接口|真假",
         r"什么时候发货|多久到|现货|有货吗|还在吗|还在不在",
-        r"怎么买|怎么拍|能拍吗|下单|售后|退款|退货",
+        r"怎么买|怎么拍|能拍吗|已下单|已拍下|售后|退款|退货",
     ]
 
     def classify(
@@ -210,7 +213,7 @@ class BargainIntentClassifier:
     @staticmethod
     def _mentions_reconsideration(text: str) -> bool:
         return bool(
-            re.search(r"再|最低|最后|考虑下|诚心|合适就拍|不然算了|包邮", text, re.IGNORECASE)
+            re.search(r"再|最低|最后|考虑下|诚心|合适就拍|不然算了|包邮|吧", text, re.IGNORECASE)
         )
 
     @staticmethod

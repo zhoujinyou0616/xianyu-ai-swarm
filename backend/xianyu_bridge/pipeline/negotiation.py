@@ -15,6 +15,7 @@ from ..config import get_settings
 from ..llm.provider import LLMProvider
 from ..negotiation import BargainIntentResult, NegotiationDecision
 from .memory import CustomerProfile, ProductKnowledge
+from .sanitizer import sanitize_reply
 
 
 @dataclass
@@ -145,6 +146,15 @@ class NegotiationHandler:
                     reply,
                 )
                 raise ValueError("reply_pricing_guard_triggered")
+
+            sanitized = sanitize_reply(reply)
+            if not sanitized.clean:
+                logger.warning(
+                    "Negotiation reply blocked by sanitizer (reason={}): {}",
+                    sanitized.reason,
+                    context.conversation_id,
+                )
+                raise ValueError("reply_leak_detected")
             return ReplyResult(
                 text=reply.strip(),
                 track="negotiation",
@@ -205,6 +215,7 @@ class NegotiationHandler:
             allowed_discount_pct=decision.allowed_discount_pct,
             allowed_discount_amount=int(decision.allowed_discount_amount or 0),
             reply_guidance=decision.reply_guidance or "稳妥成交",
+            customer_nickname=context.customer.nickname or "朋友",
             customer_tags=tags,
             conversation_history=history_text or "（无历史消息）",
             buyer_message=context.message_text,

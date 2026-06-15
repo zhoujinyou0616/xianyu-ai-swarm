@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.zeelin.xianyu.client.OpenZitiRuntimeConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -22,6 +23,12 @@ data class CompanionConfig(
     val deviceName: String = "",
     val selectedAccountId: String = "",
     val pairedAt: Long = 0L,
+    val transportMode: String = "direct",
+    val openZitiServiceName: String = "",
+    val openZitiInterceptUrl: String = "",
+    val openZitiBootstrapMethod: String = "",
+    val openZitiIdentityFormat: String = "",
+    val openZitiIdentityJson: String = "",
 ) {
     val isPaired: Boolean
         get() = bridgeUrl.isNotBlank() && accessToken.isNotBlank()
@@ -64,6 +71,12 @@ class CompanionPreferencesRepository @Inject constructor(
             deviceName = prefs[Keys.DEVICE_NAME].orEmpty(),
             selectedAccountId = prefs[Keys.SELECTED_ACCOUNT_ID].orEmpty(),
             pairedAt = prefs[Keys.PAIRED_AT] ?: 0L,
+            transportMode = prefs[Keys.TRANSPORT_MODE].orEmpty().ifBlank { "direct" },
+            openZitiServiceName = prefs[Keys.OPENZITI_SERVICE_NAME].orEmpty(),
+            openZitiInterceptUrl = prefs[Keys.OPENZITI_INTERCEPT_URL].orEmpty(),
+            openZitiBootstrapMethod = prefs[Keys.OPENZITI_BOOTSTRAP_METHOD].orEmpty(),
+            openZitiIdentityFormat = prefs[Keys.OPENZITI_IDENTITY_FORMAT].orEmpty(),
+            openZitiIdentityJson = prefs[Keys.OPENZITI_IDENTITY_JSON].orEmpty(),
         )
     }
 
@@ -83,6 +96,8 @@ class CompanionPreferencesRepository @Inject constructor(
         accessToken: String,
         deviceId: String,
         deviceName: String,
+        transportMode: String = "direct",
+        openZiti: OpenZitiRuntimeConfig? = null,
     ) {
         context.dataStore.edit { prefs ->
             prefs[Keys.BRIDGE_URL] = bridgeUrl
@@ -90,6 +105,20 @@ class CompanionPreferencesRepository @Inject constructor(
             prefs[Keys.DEVICE_ID] = deviceId
             prefs[Keys.DEVICE_NAME] = deviceName
             prefs[Keys.PAIRED_AT] = System.currentTimeMillis()
+            prefs[Keys.TRANSPORT_MODE] = transportMode
+            if (openZiti != null) {
+                prefs[Keys.OPENZITI_SERVICE_NAME] = openZiti.serviceName
+                prefs[Keys.OPENZITI_INTERCEPT_URL] = openZiti.interceptUrl
+                prefs[Keys.OPENZITI_BOOTSTRAP_METHOD] = openZiti.bootstrapMethod
+                prefs[Keys.OPENZITI_IDENTITY_FORMAT] = openZiti.identityFormat
+                prefs[Keys.OPENZITI_IDENTITY_JSON] = openZiti.identityData
+            } else {
+                prefs.remove(Keys.OPENZITI_SERVICE_NAME)
+                prefs.remove(Keys.OPENZITI_INTERCEPT_URL)
+                prefs.remove(Keys.OPENZITI_BOOTSTRAP_METHOD)
+                prefs.remove(Keys.OPENZITI_IDENTITY_FORMAT)
+                prefs.remove(Keys.OPENZITI_IDENTITY_JSON)
+            }
         }
     }
 
@@ -133,6 +162,12 @@ class CompanionPreferencesRepository @Inject constructor(
             prefs.remove(Keys.DEVICE_NAME)
             prefs.remove(Keys.SELECTED_ACCOUNT_ID)
             prefs.remove(Keys.PAIRED_AT)
+            prefs.remove(Keys.TRANSPORT_MODE)
+            prefs.remove(Keys.OPENZITI_SERVICE_NAME)
+            prefs.remove(Keys.OPENZITI_INTERCEPT_URL)
+            prefs.remove(Keys.OPENZITI_BOOTSTRAP_METHOD)
+            prefs.remove(Keys.OPENZITI_IDENTITY_FORMAT)
+            prefs.remove(Keys.OPENZITI_IDENTITY_JSON)
         }
     }
 
@@ -150,6 +185,12 @@ class CompanionPreferencesRepository @Inject constructor(
         val DEVICE_NAME = stringPreferencesKey("device_name")
         val SELECTED_ACCOUNT_ID = stringPreferencesKey("selected_account_id")
         val PAIRED_AT = longPreferencesKey("paired_at")
+        val TRANSPORT_MODE = stringPreferencesKey("transport_mode")
+        val OPENZITI_SERVICE_NAME = stringPreferencesKey("openziti_service_name")
+        val OPENZITI_INTERCEPT_URL = stringPreferencesKey("openziti_intercept_url")
+        val OPENZITI_BOOTSTRAP_METHOD = stringPreferencesKey("openziti_bootstrap_method")
+        val OPENZITI_IDENTITY_FORMAT = stringPreferencesKey("openziti_identity_format")
+        val OPENZITI_IDENTITY_JSON = stringPreferencesKey("openziti_identity_json")
         val AI_OPERATOR_NAME = stringPreferencesKey("ai_operator_name")
         val AI_TEAM_NAME = stringPreferencesKey("ai_team_name")
         val AI_USER_NOTES = stringPreferencesKey("ai_user_notes")

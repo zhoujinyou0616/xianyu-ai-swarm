@@ -159,6 +159,34 @@ data class MobilePairingPayload(
     val session_id: String,
     val pairing_token: String,
     val expires_at: String? = null,
+    val transport_mode: String? = null,
+    val openziti: OpenZitiPairingPayload? = null,
+)
+
+data class OpenZitiPairingPayload(
+    val service_name: String,
+    val intercept_url: String,
+    val intercept_host: String,
+    val intercept_port: Int,
+    val intercept_scheme: String = "http",
+    val bootstrap_method: String,
+    val identity_json_b64: String? = null,
+    val enrollment_jwt: String? = null,
+)
+
+data class BridgeConnectionConfig(
+    val baseUrl: String = "",
+    val authToken: String = "",
+    val transportMode: String = "direct",
+    val openziti: OpenZitiRuntimeConfig? = null,
+)
+
+data class OpenZitiRuntimeConfig(
+    val serviceName: String,
+    val interceptUrl: String,
+    val bootstrapMethod: String = "identity_json",
+    val identityData: String,
+    val identityFormat: String = "identity_json",
 )
 
 data class ClaimMobilePairingRequest(
@@ -188,6 +216,8 @@ data class MobileDeviceRegistration(
 data class MobileDeviceConfig(
     val bridge_url: String,
     val access_token: String,
+    val transport_mode: String? = null,
+    val openziti: OpenZitiPairingPayload? = null,
 )
 
 typealias DailyStats = RemoteDailyStats

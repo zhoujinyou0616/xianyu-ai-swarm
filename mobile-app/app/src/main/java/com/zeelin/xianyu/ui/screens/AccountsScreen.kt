@@ -4,33 +4,52 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -39,7 +58,6 @@ import com.journeyapps.barcodescanner.ScanOptions
 import com.zeelin.xianyu.ui.components.EmptyState
 import com.zeelin.xianyu.ui.components.LabeledValue
 import com.zeelin.xianyu.ui.components.SectionCard
-import com.zeelin.xianyu.ui.components.StatusChip
 import com.zeelin.xianyu.ui.theme.BrandBlue
 import com.zeelin.xianyu.ui.theme.BrandGreen
 
@@ -88,6 +106,13 @@ fun AccountsScreen(
                         )
                     }
                 },
+                actions = {
+                    if (uiState.isPaired) {
+                        IconButton(onClick = viewModel::refresh) {
+                            Icon(Icons.Default.Refresh, contentDescription = "刷新")
+                        }
+                    }
+                },
             )
         },
     ) { paddingValues ->
@@ -96,14 +121,59 @@ fun AccountsScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
             contentPadding = PaddingValues(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // ── 设备绑定（已绑定时默认折叠） ──
             item {
+                var deviceExpanded by remember { mutableStateOf(!uiState.isPaired) }
+
                 SectionCard(
                     title = "设备绑定",
-                    subtitle = "推荐通过后台二维码完成绑定，无需手动填写地址和令牌。",
+                    subtitle = if (uiState.isPaired) {
+                        "已绑定 · ${uiState.backendHealth}"
+                    } else {
+                        "扫描后台二维码完成绑定"
+                    },
                 ) {
-                    if (!uiState.isPaired) {
+                    if (uiState.isPaired) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { deviceExpanded = !deviceExpanded },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = uiState.config.bridgeUrl,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(
+                                if (deviceExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        AnimatedVisibility(visible = deviceExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                LabeledValue("设备名称", uiState.config.deviceName.ifBlank { uiState.config.deviceId })
+                                LabeledValue("连接状态", uiState.backendHealth)
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    OutlinedButton(onClick = viewModel::refresh) {
+                                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("刷新")
+                                    }
+                                    OutlinedButton(onClick = viewModel::disconnect) {
+                                        Text("解除绑定")
+                                    }
+                                }
+                            }
+                        }
+                    } else {
                         Button(
                             onClick = {
                                 viewModel.clearPairingFeedback()
@@ -124,22 +194,9 @@ fun AccountsScreen(
                             },
                             enabled = !uiState.isPairing,
                         ) {
-                            Icon(Icons.Default.Link, contentDescription = null)
-                            Text("扫描后台二维码", modifier = Modifier.padding(start = 8.dp))
-                        }
-                    } else {
-                        StatusChip(text = "已绑定", color = BrandGreen)
-                        LabeledValue("后台地址", uiState.config.bridgeUrl)
-                        LabeledValue("设备名称", uiState.config.deviceName.ifBlank { uiState.config.deviceId })
-                        LabeledValue("连接状态", uiState.backendHealth)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(onClick = viewModel::refresh) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                Text("刷新", modifier = Modifier.padding(start = 8.dp))
-                            }
-                            OutlinedButton(onClick = viewModel::disconnect) {
-                                Text("解除绑定")
-                            }
+                            Icon(Icons.Default.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text("扫描后台二维码")
                         }
                     }
 
@@ -152,6 +209,7 @@ fun AccountsScreen(
                 }
             }
 
+            // ── 账号列表 ──
             if (!uiState.isPaired) {
                 item {
                     EmptyState(
@@ -160,45 +218,125 @@ fun AccountsScreen(
                     )
                 }
             } else {
-                items(uiState.accounts) { account ->
-                    SectionCard(
-                        title = account.nickname ?: account.xianyu_id ?: account.id.take(6),
-                        subtitle = account.xianyu_id ?: "闲鱼账号",
+                items(uiState.accounts, key = { it.id }) { account ->
+                    CompactAccountCard(
+                        account = account,
+                        isWorking = uiState.workingAccountId == account.id,
+                        onStart = { viewModel.startAccount(account.id) },
+                        onStop = { viewModel.stopAccount(account.id) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactAccountCard(
+    account: com.zeelin.xianyu.client.RemoteAccount,
+    isWorking: Boolean,
+    onStart: () -> Unit,
+    onStop: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val online = account.connected
+    val dotColor = if (online) BrandGreen else MaterialTheme.colorScheme.error
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            // ── 单行摘要（始终可见） ──
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // 状态圆点
+                Surface(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape),
+                    color = dotColor,
+                    content = {},
+                )
+                Spacer(Modifier.width(10.dp))
+                // 昵称
+                Text(
+                    text = account.nickname ?: account.xianyu_id ?: account.id.take(6),
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                // 模式标签
+                Surface(
+                    color = BrandBlue.copy(alpha = 0.1f),
+                    contentColor = BrandBlue,
+                    shape = RoundedCornerShape(999.dp),
+                ) {
+                    Text(
+                        text = autoModeLabel(account.auto_mode),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            // ── 展开详情 ──
+            AnimatedVisibility(visible = expanded) {
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    account.xianyu_id?.let {
+                        LabeledValue("闲鱼 ID", it)
+                    }
+                    Surface(
+                        color = dotColor.copy(alpha = 0.1f),
+                        contentColor = dotColor,
+                        shape = RoundedCornerShape(999.dp),
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                        Text(
+                            text = if (online) "在线" else "离线",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Medium,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = onStart,
+                            enabled = !isWorking,
                         ) {
-                            StatusChip(
-                                text = if (account.connected) "在线" else "离线",
-                                color = if (account.connected) BrandGreen else MaterialTheme.colorScheme.error,
-                            )
-                            StatusChip(
-                                text = autoModeLabel(account.auto_mode),
-                                color = BrandBlue,
-                            )
+                            Text("启动")
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { viewModel.startAccount(account.id) },
-                                enabled = uiState.workingAccountId != account.id,
-                            ) {
-                                Text("启动")
-                            }
-                            OutlinedButton(
-                                onClick = { viewModel.stopAccount(account.id) },
-                                enabled = uiState.workingAccountId != account.id,
-                            ) {
-                                Text("停止")
-                            }
+                        OutlinedButton(
+                            onClick = onStop,
+                            enabled = !isWorking,
+                        ) {
+                            Text("停止")
                         }
-                        account.last_error?.takeIf { it.isNotBlank() }?.let {
-                            Text(
-                                text = it,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
+                    }
+                    account.last_error?.takeIf { it.isNotBlank() }?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
                     }
                 }
             }

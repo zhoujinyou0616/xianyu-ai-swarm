@@ -8,12 +8,13 @@ import json
 import asyncio
 import re
 from datetime import datetime, timezone, timedelta
+from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.staticfiles import StaticFiles
 from loguru import logger
@@ -25,6 +26,7 @@ import os
 from .config import get_settings
 from .db import (
     Account, Customer, CustomerTransaction, Message, Negotiation, PendingEvent, Product,
+    ProductScheduleTask,
 )
 from .mobile_models import MobileDevice
 from .negotiation import NegotiationEngine, NegotiationRulesConfig
@@ -34,6 +36,22 @@ from .llm.runtime_config import (
     read_llm_runtime_config,
     save_llm_runtime_config,
 )
+from .product_batch import (
+    build_product_batch_template,
+    decode_base64_file,
+    execute_product_batch,
+    preview_product_batch,
+)
+from .product_scheduler import (
+    ProductOperationScheduler,
+    cancel_product_schedule_task,
+    create_product_schedule_task,
+    execute_remote_batch_operations,
+    normalize_execute_at,
+    schedule_remote_batch_operations,
+    serialize_product_schedule_task,
+)
+from .remote_product_ops import REMOTE_PRODUCT_ACTIONS, execute_remote_product_action
 from .ws_connection import XianyuMessage
 
 
@@ -347,6 +365,30 @@ class CreateProductRequest(BaseModel):
     knowledge: str | None = None
 
 
+class ProductRemoteActionRequest(BaseModel):
+    """商品远程操作请求"""
+    action: str
+
+
+class ProductScheduleRequest(BaseModel):
+    """商品定时任务请求"""
+    action: str = "up"
+    execute_at: datetime
+
+
+class ProductBatchPreviewRequest(BaseModel):
+    """商品批量预览请求"""
+    file_name: str | None = None
+    content_base64: str
+
+
+class ProductBatchExecuteRequest(BaseModel):
+    """商品批量执行请求"""
+    rows: list[dict[str, Any]]
+    execution_mode: str = "local"  # local / remote_now / schedule
+    scheduled_at: datetime | None = None
+
+
 class UpdateCustomerRequest(BaseModel):
     """更新客户请求"""
     tags: list[str] | str | None = None
@@ -434,7 +476,14 @@ def _llm_settings_response(config: dict[str, Any]) -> dict[str, Any]:
 
 # ========== FastAPI 应用 ==========
 
-def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
+def create_app(
+    db_engine: create_engine,
+    account_manager,
+    pipeline,
+    *,
+    remote_product_executor=None,
+    product_scheduler: ProductOperationScheduler | None = None,
+) -> FastAPI:
     """
     创建 FastAPI 应用
 
@@ -452,21 +501,39 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
         version="2.0.0",
     )
     set_db_engine(db_engine)
+    app.state.remote_product_executor = remote_product_executor or execute_remote_product_action
+    app.state.product_scheduler = product_scheduler or ProductOperationScheduler(
+        db_engine,
+        remote_executor=app.state.remote_product_executor,
+    )
 
     # 挂载管理面板静态文件
+    def _serve_admin_panel(request: Request):
+        """返回管理面板 HTML，注入后端连接配置供自动连接使用。"""
+        index_path = os.path.join(_static_dir, "index.html")
+        with open(index_path, "r", encoding="utf-8") as f:
+            html = f.read()
+        origin = str(request.base_url).rstrip("/")
+        inject = (
+            f'<script>window.__BRIDGE_BOOTSTRAP__ = '
+            f'{{"url":"{origin}","token":"{settings.bridge_secret}"}};</script>'
+        )
+        html = html.replace("<script>", inject + "\n<script>", 1)
+        return HTMLResponse(html)
+
     _static_dir = os.path.join(os.path.dirname(__file__), "..", "static")
     if os.path.isdir(_static_dir):
         app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
         @app.get("/panel")
-        async def panel():
-            """管理面板入口"""
-            return FileResponse(os.path.join(_static_dir, "index.html"))
+        async def panel(request: Request):
+            """管理面板入口，注入后端连接信息"""
+            return _serve_admin_panel(request)
 
         @app.get("/")
-        async def root():
+        async def root(request: Request):
             """根路径重定向到管理面板"""
-            return FileResponse(os.path.join(_static_dir, "index.html"))
+            return _serve_admin_panel(request)
 
     # 全局依赖
     app.dependency_overrides[verify_token] = verify_token
@@ -552,8 +619,8 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
             tested.add(model_name)
             try:
                 reply = await asyncio.wait_for(
-                    provider.chat(probe_prompt, track=track, max_tokens=8, temperature=0),
-                    timeout=18,
+                    provider.chat(probe_prompt, track=track, max_tokens=64, temperature=0),
+                    timeout=30,
                 )
                 preview = str(reply).strip()
                 if not preview:
@@ -594,10 +661,13 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
     @app.get("/health", response_model=dict)
     async def health_check():
         """健康检查"""
+        from .cloudflare_tunnel import get_tunnel_status
+        cf = get_tunnel_status()
         return {
             "status": "ok",
             "version": "2.0.0",
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "cloudflare_tunnel": cf if cf.get("running") or cf.get("url") else None,
         }
 
     # ========== 账号管理 ==========
@@ -903,7 +973,15 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
             db.refresh(existing)
             logger.info(f"Account updated via scan login: {existing.id}")
             await _close_scan_session(session_id)
-            _request_account_start(account_manager, existing)
+            # 只在账号未连接时重启，避免打断正常运行的 WS 连接触发风控
+            try:
+                slot = account_manager.get_slot(str(existing.id))
+            except RuntimeError:
+                slot = None
+            if not slot or not slot.connected:
+                _request_account_start(account_manager, existing)
+            else:
+                logger.info(f"Account {existing.id} already connected, cookie updated without restart")
             return {
                 "id": existing.id,
                 "xianyu_id": existing.xianyu_id,
@@ -1310,6 +1388,9 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
                 {
                     "id": p.id,
                     "account_id": p.account_id,
+                    "account_label": _account_display_name(
+                        db.query(Account).filter_by(id=p.account_id).first()
+                    ),
                     "item_id": p.item_id,
                     "title": p.title,
                     "price": p.price,
@@ -1317,6 +1398,7 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
                     "cost_price": p.cost_price,
                     "description": p.description,
                     "category": p.category,
+                    "knowledge": p.knowledge,
                     "status": p.status,
                 }
                 for p in products
@@ -1374,6 +1456,239 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
         return {"message": "商品删除成功"}
 
     # ========== 客户 ==========
+
+    @app.post("/api/products/{product_id}/remote-action")
+    async def execute_remote_product_action_api(
+        product_id: str,
+        request: ProductRemoteActionRequest,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """立即对闲鱼卖家后台执行真实上/下架/擦亮。"""
+        normalized_action = str(request.action or "").strip().lower()
+        if normalized_action not in REMOTE_PRODUCT_ACTIONS:
+            raise HTTPException(status_code=400, detail="仅支持 up/down/polish 远程操作")
+
+        product = db.query(Product).filter_by(id=product_id).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="商品不存在")
+        if not product.item_id:
+            raise HTTPException(status_code=400, detail="当前商品缺少 item_id，无法远程操作")
+
+        account = db.query(Account).filter_by(id=product.account_id).first()
+        if not account:
+            raise HTTPException(status_code=400, detail="商品关联账号不存在，无法远程操作")
+
+        try:
+            remote_result = await app.state.remote_product_executor(
+                raw_cookie=account.get_raw_cookie(),
+                item_id=product.item_id,
+                action=normalized_action,
+                title=product.title,
+            )
+            product.status = "active" if normalized_action == "up" else "removed"
+            db.commit()
+            return {
+                "message": "已执行闲鱼远程商品操作",
+                "product_id": product.id,
+                "item_id": product.item_id,
+                "action": normalized_action,
+                "status": product.status,
+                "result": remote_result,
+            }
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Remote product action failed: product={} action={}", product_id, normalized_action)
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    @app.post("/api/products/{product_id}/schedule")
+    async def create_product_schedule_api(
+        product_id: str,
+        request: ProductScheduleRequest,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """创建商品远程操作定时任务。"""
+        normalized_action = str(request.action or "").strip().lower()
+        if normalized_action not in REMOTE_PRODUCT_ACTIONS:
+            raise HTTPException(status_code=400, detail="定时任务当前仅支持 up/down")
+
+        product = db.query(Product).filter_by(id=product_id).first()
+        if not product:
+            raise HTTPException(status_code=404, detail="商品不存在")
+        if not product.item_id:
+            raise HTTPException(status_code=400, detail="当前商品缺少 item_id，无法创建定时远程任务")
+
+        execute_at = normalize_execute_at(request.execute_at)
+        if execute_at <= datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="定时执行时间必须晚于当前时间")
+
+        try:
+            task = create_product_schedule_task(
+                db,
+                product=product,
+                action=normalized_action,
+                execute_at=execute_at,
+            )
+            return {
+                "message": "已创建商品远程定时任务",
+                "task": serialize_product_schedule_task(task),
+            }
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.get("/api/products/schedules")
+    async def list_product_schedule_tasks_api(
+        product_id: str | None = None,
+        account_id: str | None = None,
+        status: str | None = None,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """查询商品远程操作定时任务。"""
+        query = db.query(ProductScheduleTask)
+        if product_id:
+            query = query.filter_by(product_id=product_id)
+        if account_id:
+            query = query.filter_by(account_id=account_id)
+        if status:
+            query = query.filter_by(status=status)
+
+        tasks = (
+            query.order_by(
+                ProductScheduleTask.execute_at.asc(),
+                ProductScheduleTask.created_at.desc(),
+            )
+            .limit(200)
+            .all()
+        )
+
+        product_map = {
+            product.id: product
+            for product in db.query(Product).filter(Product.id.in_([task.product_id for task in tasks])).all()
+        } if tasks else {}
+        account_map = {
+            account.id: account
+            for account in db.query(Account).filter(Account.id.in_([task.account_id for task in tasks])).all()
+        } if tasks else {}
+
+        return {
+            "total": len(tasks),
+            "tasks": [
+                {
+                    **serialize_product_schedule_task(task),
+                    "product_title": (product_map.get(task.product_id).title if product_map.get(task.product_id) else ""),
+                    "account_label": _account_display_name(account_map.get(task.account_id)),
+                }
+                for task in tasks
+            ],
+        }
+
+    @app.delete("/api/products/schedules/{task_id}")
+    async def cancel_product_schedule_task_api(
+        task_id: str,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """取消待执行的商品远程操作定时任务。"""
+        try:
+            task = cancel_product_schedule_task(db, task_id)
+            return {
+                "message": "已取消商品远程定时任务",
+                "task": serialize_product_schedule_task(task),
+            }
+        except ValueError as exc:
+            detail = str(exc)
+            status_code = 404 if "not found" in detail else 409
+            raise HTTPException(status_code=status_code, detail=detail) from exc
+
+    @app.get("/api/products/batch/template")
+    async def download_product_batch_template_api(
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """下载批量商品操作模板"""
+        accounts = (
+            db.query(Account)
+            .order_by(Account.updated_at.desc(), Account.created_at.desc())
+            .all()
+        )
+        workbook_bytes = build_product_batch_template(accounts)
+        return StreamingResponse(
+            BytesIO(workbook_bytes),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": 'attachment; filename="xianyu-product-batch-template.xlsx"'
+            },
+        )
+
+    @app.post("/api/products/batch/preview")
+    async def preview_product_batch_api(
+        request: ProductBatchPreviewRequest,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """预览批量商品操作"""
+        try:
+            file_bytes = decode_base64_file(request.content_base64)
+            result = preview_product_batch(file_bytes, db)
+            return {"message": "批量商品预览完成", **result}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Product batch preview failed")
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    @app.post("/api/products/batch/execute")
+    async def execute_product_batch_api(
+        request: ProductBatchExecuteRequest,
+        db: Session = Depends(get_db),
+        _: bool = Depends(verify_token),
+    ):
+        """执行批量商品操作"""
+        if not request.rows:
+            raise HTTPException(status_code=400, detail="没有可执行的批量商品操作")
+
+        try:
+            execution_mode = str(request.execution_mode or "local").strip().lower()
+            if execution_mode == "local":
+                result = execute_product_batch(request.rows, db)
+            elif execution_mode == "remote_now":
+                result = await execute_remote_batch_operations(
+                    rows=request.rows,
+                    db=db,
+                    remote_executor=app.state.remote_product_executor,
+                )
+            elif execution_mode == "schedule":
+                if not request.scheduled_at:
+                    raise HTTPException(status_code=400, detail="定时批量执行需要 scheduled_at")
+                execute_at = normalize_execute_at(request.scheduled_at)
+                if execute_at <= datetime.now(timezone.utc):
+                    raise HTTPException(status_code=400, detail="定时执行时间必须晚于当前时间")
+                result = schedule_remote_batch_operations(
+                    rows=request.rows,
+                    db=db,
+                    execute_at=execute_at,
+                )
+            else:
+                raise HTTPException(status_code=400, detail="execution_mode 仅支持 local/remote_now/schedule")
+            logger.info(
+                "Product batch execute: mode={} total={} success={} failed={} skipped={}",
+                execution_mode,
+                result["total_rows"],
+                result["success_rows"],
+                result["failed_rows"],
+                result["skipped_rows"],
+            )
+            return {"message": "批量商品操作执行完成", **result}
+        except HTTPException:
+            raise
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            logger.exception("Product batch execute failed")
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
 
     @app.get("/api/customers")
     async def list_customers(
@@ -1987,14 +2302,18 @@ def create_app(db_engine: create_engine, account_manager, pipeline) -> FastAPI:
         db: Session = Depends(get_db),
         _: bool = Depends(verify_token),
     ):
-        """保存 LLM 配置。保存前强制校验，只有校验通过才会落库并切换运行时。"""
+        """保存 LLM 配置。默认校验，skip_validation=true 时跳过校验直接保存。"""
         existing = read_llm_runtime_config(db, include_secret=True)
         try:
             payload = normalize_llm_runtime_config(body, existing_config=existing)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        validation = await validate_runtime_llm_provider(payload)
+        validation = None
+        if body.get("skip_validation"):
+            validation = {"skipped": True}
+        else:
+            validation = await validate_runtime_llm_provider(payload)
         save_llm_runtime_config(db, payload)
         apply_runtime_llm_provider(payload)
 

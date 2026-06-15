@@ -4,10 +4,13 @@ import android.net.Uri
 import android.os.Build
 import com.google.gson.Gson
 import com.zeelin.xianyu.BuildConfig
+import com.zeelin.xianyu.client.BridgeConnectionConfig
 import com.zeelin.xianyu.client.BridgeClient
 import com.zeelin.xianyu.client.ClaimMobilePairingRequest
 import com.zeelin.xianyu.client.LlmSettingsResponse
 import com.zeelin.xianyu.client.MobilePairingPayload
+import com.zeelin.xianyu.client.OpenZitiPairingPayload
+import com.zeelin.xianyu.client.OpenZitiRuntimeConfig
 import com.zeelin.xianyu.client.PromptListResponse
 import com.zeelin.xianyu.client.RemoteAccount
 import com.zeelin.xianyu.client.RemoteConversation
@@ -18,13 +21,17 @@ import com.zeelin.xianyu.client.SendMessageRequest
 import com.zeelin.xianyu.client.StrategyResponse
 import com.zeelin.xianyu.client.StrategyUpdateRequest
 import com.zeelin.xianyu.client.UpdateAccountRequest
+import com.zeelin.xianyu.client.ZitiTransportManager
 import com.zeelin.xianyu.data.preferences.AiPreferences
 import com.zeelin.xianyu.data.preferences.AiUserProfile
 import com.zeelin.xianyu.data.preferences.CompanionConfig
 import com.zeelin.xianyu.data.preferences.CompanionPreferencesRepository
 import com.zeelin.xianyu.data.preferences.CustomModelPreset
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
+import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -41,9 +48,27 @@ class AdminRepository @Inject constructor(
 
     suspend fun pairWithPayload(rawPayload: String): Result<CompanionConfig> {
         return runCatching {
+            Timber.i("Pairing: parsing QR payload")
             val payload = parsePairingPayload(rawPayload)
+            Timber.i("Pairing: base_url=${payload.base_url} transport=${payload.transport_mode} openziti=${payload.openziti != null}")
             validateMobileBridgeUrl(payload.base_url)
-            bridgeClient.initialize(payload.base_url, "")
+
+            val pairingConnection = withContext(Dispatchers.IO) {
+                Timber.i("Pairing: building connection config (IO)")
+                buildConnectionConfig(
+                    baseUrl = payload.base_url,
+                    accessToken = "",
+                    transportMode = payload.transport_mode,
+                    openzitiPayload = payload.openziti,
+                )
+            }
+
+            withContext(Dispatchers.IO) {
+                Timber.i("Pairing: initializing bridge client (IO)")
+                bridgeClient.initialize(pairingConnection)
+            }
+
+            Timber.i("Pairing: claiming mobile pairing")
             val result = bridgeClient.claimMobilePairing(
                 ClaimMobilePairingRequest(
                     session_id = payload.session_id,
@@ -55,19 +80,40 @@ class AdminRepository @Inject constructor(
                 ),
             ).getOrThrow()
 
-            preferencesRepository.savePairing(
-                bridgeUrl = result.config.bridge_url,
+            val persistedConnection = buildConnectionConfig(
+                baseUrl = result.config.bridge_url,
                 accessToken = result.config.access_token,
+                transportMode = result.config.transport_mode ?: payload.transport_mode,
+                openzitiPayload = result.config.openziti ?: payload.openziti,
+                fallbackOpenZiti = pairingConnection.openziti,
+            )
+
+            preferencesRepository.savePairing(
+                bridgeUrl = persistedConnection.baseUrl,
+                accessToken = persistedConnection.authToken,
                 deviceId = result.device.id,
                 deviceName = result.device.device_name,
+                transportMode = persistedConnection.transportMode,
+                openZiti = persistedConnection.openziti,
             )
+            Timber.i("Pairing: success, device=${result.device.id}")
             CompanionConfig(
-                bridgeUrl = result.config.bridge_url,
-                accessToken = result.config.access_token,
+                bridgeUrl = persistedConnection.baseUrl,
+                accessToken = persistedConnection.authToken,
                 deviceId = result.device.id,
                 deviceName = result.device.device_name,
                 pairedAt = System.currentTimeMillis(),
+                transportMode = persistedConnection.transportMode,
+                openZitiServiceName = persistedConnection.openziti?.serviceName.orEmpty(),
+                openZitiInterceptUrl = persistedConnection.openziti?.interceptUrl.orEmpty(),
+                openZitiBootstrapMethod = persistedConnection.openziti?.bootstrapMethod.orEmpty(),
+                openZitiIdentityFormat = persistedConnection.openziti?.identityFormat.orEmpty(),
+                openZitiIdentityJson = persistedConnection.openziti?.identityData.orEmpty(),
             )
+        }.also { pairingResult ->
+            if (pairingResult.isFailure) {
+                Timber.e(pairingResult.exceptionOrNull() ?: RuntimeException("unknown"), "Pairing: failed")
+            }
         }
     }
 
@@ -81,7 +127,7 @@ class AdminRepository @Inject constructor(
             preferencesRepository.clearPairing()
             return Result.success(Unit)
         }
-        bridgeClient.initialize(config.bridgeUrl, config.accessToken)
+        bridgeClient.initialize(config.toConnectionConfig())
         val result = bridgeClient.revokeMobileDevice(config.deviceId).map { Unit }
         preferencesRepository.clearPairing()
         return result
@@ -194,6 +240,10 @@ class AdminRepository @Inject constructor(
         bridgeClient.getPrompts()
     }
 
+    suspend fun updatePrompt(name: String, content: String): Result<Unit> = withConfig {
+        bridgeClient.updatePrompt(name, content).map { Unit }
+    }
+
     suspend fun getHealth(): Result<String> = withConfig {
         bridgeClient.getHealth().map { it.status }
     }
@@ -203,7 +253,7 @@ class AdminRepository @Inject constructor(
         if (!config.isPaired) {
             return Result.failure(IllegalStateException("设备尚未绑定后台"))
         }
-        bridgeClient.initialize(config.bridgeUrl, config.accessToken)
+        bridgeClient.initialize(config.toConnectionConfig())
         return block()
     }
 
@@ -212,6 +262,28 @@ class AdminRepository @Inject constructor(
             gson.fromJson(rawPayload, MobilePairingPayload::class.java)
         } catch (_: Exception) {
             val uri = Uri.parse(rawPayload)
+            val transportMode = uri.getQueryParameter("transport_mode")
+            val openzitiPayload = if (transportMode == "openziti") {
+                val interceptUrl = uri.getQueryParameter("openziti_intercept_url").orEmpty()
+                val serviceName = uri.getQueryParameter("openziti_service_name").orEmpty()
+                if (interceptUrl.isNotBlank() && serviceName.isNotBlank()) {
+                    OpenZitiPairingPayload(
+                        service_name = serviceName,
+                        intercept_url = interceptUrl,
+                        intercept_host = uri.getQueryParameter("openziti_intercept_host").orEmpty(),
+                        intercept_port = uri.getQueryParameter("openziti_intercept_port")?.toIntOrNull() ?: 13000,
+                        intercept_scheme = uri.getQueryParameter("openziti_intercept_scheme") ?: "http",
+                        bootstrap_method = uri.getQueryParameter("openziti_bootstrap_method")
+                            ?: if (!uri.getQueryParameter("openziti_enrollment_jwt").isNullOrBlank()) "enrollment_jwt" else "identity_json",
+                        identity_json_b64 = uri.getQueryParameter("openziti_identity_json_b64"),
+                        enrollment_jwt = uri.getQueryParameter("openziti_enrollment_jwt"),
+                    )
+                } else {
+                    null
+                }
+            } else {
+                null
+            }
             MobilePairingPayload(
                 type = uri.getQueryParameter("type") ?: "xianyu_bridge_mobile_pairing",
                 version = uri.getQueryParameter("version")?.toIntOrNull() ?: 1,
@@ -222,6 +294,8 @@ class AdminRepository @Inject constructor(
                 pairing_token = uri.getQueryParameter("pairing_token")
                     ?: throw IllegalArgumentException("二维码缺少配对令牌"),
                 expires_at = uri.getQueryParameter("expires_at"),
+                transport_mode = transportMode,
+                openziti = openzitiPayload,
             )
         }
     }
@@ -231,6 +305,62 @@ class AdminRepository @Inject constructor(
         if (host == "127.0.0.1" || host == "localhost" || host == "0.0.0.0") {
             throw IllegalArgumentException("二维码中的后台地址不是手机可访问的局域网地址，请在后台重新生成二维码后再扫码")
         }
+    }
+    private fun CompanionConfig.toConnectionConfig(): BridgeConnectionConfig {
+        val openZitiRuntime = if (transportMode == "openziti" && openZitiIdentityJson.isNotBlank()) {
+            OpenZitiRuntimeConfig(
+                serviceName = openZitiServiceName,
+                interceptUrl = openZitiInterceptUrl.ifBlank { bridgeUrl },
+                bootstrapMethod = openZitiBootstrapMethod.ifBlank { "identity_json" },
+                identityData = openZitiIdentityJson,
+                identityFormat = openZitiIdentityFormat.ifBlank { "identity_json" },
+            )
+        } else {
+            null
+        }
+
+        return BridgeConnectionConfig(
+            baseUrl = bridgeUrl,
+            authToken = accessToken,
+            transportMode = transportMode.ifBlank { "direct" },
+            openziti = openZitiRuntime,
+        )
+    }
+
+    private fun buildConnectionConfig(
+        baseUrl: String,
+        accessToken: String,
+        transportMode: String?,
+        openzitiPayload: OpenZitiPairingPayload?,
+        fallbackOpenZiti: OpenZitiRuntimeConfig? = null,
+    ): BridgeConnectionConfig {
+        val resolvedTransportMode = transportMode?.ifBlank { null }
+            ?: if (openzitiPayload != null || fallbackOpenZiti != null) "openziti" else "direct"
+
+        val openZitiRuntime = if (resolvedTransportMode == "openziti") {
+            when {
+                fallbackOpenZiti != null && (
+                    openzitiPayload == null
+                        || (
+                            fallbackOpenZiti.serviceName == openzitiPayload.service_name
+                                && fallbackOpenZiti.interceptUrl == openzitiPayload.intercept_url
+                        )
+                    ) -> fallbackOpenZiti
+
+                openzitiPayload != null -> ZitiTransportManager.resolveRuntimeConfig(openzitiPayload)
+                fallbackOpenZiti != null -> fallbackOpenZiti
+                else -> throw IllegalArgumentException("OpenZiti pairing payload is missing runtime bootstrap data")
+            }
+        } else {
+            null
+        }
+
+        return BridgeConnectionConfig(
+            baseUrl = baseUrl,
+            authToken = accessToken,
+            transportMode = resolvedTransportMode,
+            openziti = openZitiRuntime,
+        )
     }
 }
 

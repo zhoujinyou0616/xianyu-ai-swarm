@@ -61,7 +61,7 @@ val DefaultDomesticProviders = listOf(
     ModelProviderPreset(
         key = "zhipu",
         label = "智谱 AI / GLM",
-        baseUrl = "https://open.bigmodel.cn/api/paas/v4",
+        baseUrl = "https://open.bigmodel.cn/api/coding/paas/v4",
         models = listOf("glm-4-flash", "glm-4-air", "glm-4-plus"),
         defaultFastModel = "glm-4-flash",
         defaultDeepModel = "glm-4-plus",
@@ -521,6 +521,41 @@ class AiReplyViewModel @Inject constructor(
             }
         }
     }
+
+    fun togglePromptExpanded(name: String) {
+        _uiState.update { state ->
+            val current = state.promptExpanded
+            val updated = if (name in current) current - name else current + name
+            state.copy(
+                promptExpanded = updated,
+                promptEdits = if (name !in current) {
+                    state.promptEdits + (name to (state.prompts[name] ?: ""))
+                } else {
+                    state.promptEdits
+                },
+            )
+        }
+    }
+
+    fun updatePromptDraft(name: String, content: String) {
+        _uiState.update { it.copy(promptEdits = it.promptEdits + (name to content)) }
+    }
+
+    fun savePrompt(name: String) {
+        viewModelScope.launch {
+            val content = _uiState.value.promptEdits[name] ?: return@launch
+            _uiState.update { it.copy(promptSaving = name, errorMessage = null, successMessage = null) }
+            val result = adminRepository.updatePrompt(name, content)
+            _uiState.update {
+                it.copy(
+                    promptSaving = null,
+                    errorMessage = if (result.isFailure) result.exceptionOrNull()?.message else null,
+                    successMessage = if (result.isSuccess) "提示词已保存" else null,
+                    prompts = if (result.isSuccess) it.prompts + (name to content) else it.prompts,
+                )
+            }
+        }
+    }
 }
 
 data class AiReplyUiState(
@@ -538,6 +573,9 @@ data class AiReplyUiState(
     val userProfile: AiUserProfile = AiUserProfile(),
     val customModels: List<CustomModelPreset> = emptyList(),
     val customModelDraft: CustomModelDraft = CustomModelDraft(),
+    val promptEdits: Map<String, String> = emptyMap(),
+    val promptExpanded: Set<String> = emptySet(),
+    val promptSaving: String? = null,
     val errorMessage: String? = null,
     val successMessage: String? = null,
 )

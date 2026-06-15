@@ -193,6 +193,22 @@
         .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
         .btn-primary:hover { opacity: 0.9; }
         .btn-sm { padding: 5px 12px; font-size: 12px; }
+        .product-action-cell {
+            white-space: nowrap;
+        }
+        .product-action-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: nowrap;
+            white-space: nowrap;
+        }
+        .product-action-row .btn {
+            padding: 4px 9px;
+            font-size: 11px;
+            line-height: 1.15;
+            min-width: 0;
+        }
         .btn-danger { color: var(--red); border-color: var(--red); }
         .btn-danger:hover { background: var(--red-dim); }
 
@@ -2860,9 +2876,6 @@
                 <button class="nav-item" data-page="ai-settings">
                     <span class="icon">🤖</span> <span>AI 设置</span>
                 </button>
-                <button class="nav-item" data-page="events">
-                    <span class="icon">🔔</span> <span>待处理事件</span>
-                </button>
             </div>
             <div class="sidebar-footer">
                 <span class="status-dot online pulse" id="bridgeDot"></span>
@@ -2873,7 +2886,7 @@
         <!-- Main Content -->
         <div class="main">
             <!-- Config Bar -->
-            <div class="config-bar">
+            <div class="config-bar" style="display:none">
                 <input type="text" id="bridgeUrl" placeholder="Bridge URL" value="" style="width:200px">
                 <input type="password" id="bridgeToken" placeholder="Bearer Token" value="this-is-a-test-secret-key-for-dev-only-32chars-plus" style="width:300px">
                 <button class="btn btn-primary" onclick="connectBridge()">连接</button>
@@ -2902,18 +2915,6 @@
                     <div class="stat-card blue">
                         <div class="stat-label">在售商品</div>
                         <div class="stat-value" id="stat-products">--</div>
-                    </div>
-                    <div class="stat-card yellow">
-                        <div class="stat-label">待处理</div>
-                        <div class="stat-value" id="stat-pending">--</div>
-                    </div>
-                </div>
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">最近消息</div>
-                    </div>
-                    <div class="chat-list" id="recentMessages">
-                        <div style="color:var(--text-muted);text-align:center;padding:20px">加载中...</div>
                     </div>
                 </div>
             </div>
@@ -2975,21 +2976,44 @@
                 <div class="page-header">
                     <div>
                         <h2>商品管理</h2>
-                        <div class="subtitle">AI 回复的商品知识库</div>
+                        <div class="subtitle">AI 回复知识库、真实远程上下架与定时上架</div>
                     </div>
                     <div style="display:flex;gap:8px">
                         <button class="btn btn-primary" onclick="showProductModal()">添加商品</button>
                         <button class="btn btn-sm btn-success" onclick="syncProducts()" id="syncBtn">同步闲鱼商品</button>
+                        <button class="btn btn-sm" onclick="downloadProductBatchTemplate()">下载模板</button>
+                        <button class="btn btn-sm btn-warning" onclick="triggerProductBatchUpload()">批量导入</button>
+                        <button class="btn btn-sm" style="background:#8b5cf6;color:#fff" onclick="polishAllProducts()">一键擦亮全部</button>
                     </div>
                 </div>
+                <input id="productBatchFileInput" type="file" accept=".xlsx,.xlsm,.xltx,.xltm" style="display:none" onchange="handleProductBatchFileSelected(event)">
                 <div class="card">
                     <div class="table-wrap">
                         <table>
                             <thead>
-                                <tr><th>商品名</th><th>售价</th><th>成本价</th><th>描述</th><th>知识库</th><th>操作</th></tr>
+                                <tr><th>商品名</th><th>账号</th><th>状态</th><th>售价</th><th>成本价</th><th>描述</th><th>知识库</th><th>操作</th></tr>
                             </thead>
                             <tbody id="productTable">
-                                <tr><td colspan="6" style="text-align:center;color:var(--text-muted)">暂无商品，点击上方按钮添加</td></tr>
+                                <tr><td colspan="8" style="text-align:center;color:var(--text-muted)">暂无商品，点击上方按钮添加</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card" style="margin-top:16px">
+                    <div class="card-header">
+                        <div>
+                            <div class="card-title">远程任务</div>
+                            <div class="metric-note" style="margin-top:6px">这里展示商品的真实远程定时任务。到点后后台会自动尝试在闲鱼卖家后台执行。</div>
+                        </div>
+                        <button class="btn btn-sm" onclick="loadProductSchedules()">刷新任务</button>
+                    </div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr><th>执行时间</th><th>商品</th><th>账号</th><th>动作</th><th>状态</th><th>结果</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="productScheduleTable">
+                                <tr><td colspan="7" style="text-align:center;color:var(--text-muted)">暂无远程任务</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -3006,16 +3030,18 @@
                 </div>
                 <!-- 浏览器登录状态 -->
                 <div class="card" style="margin-bottom:16px">
-                    <div class="card-header">
+                    <div class="card-header" style="cursor:pointer" onclick="toggleSection('browserStatusBody','browserStatusArrow')">
                         <div class="card-title">🖥️ 浏览器登录状态</div>
-                        <button class="btn btn-sm" onclick="checkBrowserStatus()">检测</button>
+                        <span id="browserStatusArrow" style="font-size:18px;color:var(--text-muted)">▶</span>
                     </div>
+                    <div id="browserStatusBody" style="display:none">
                     <div class="browser-status-row">
                         <span id="browserStatusIcon">⏳</span>
                         <div class="browser-status-copy">
                             <div id="browserStatusText">点击检测，查看登录状态</div>
                             <div id="browserStatusHint"></div>
                         </div>
+                        <button class="btn btn-sm" onclick="checkBrowserStatus()" style="margin-left:auto">检测</button>
                     </div>
                     <div id="browserLoginGuide" style="display:none">
                         <p>浏览器未登录</p>
@@ -3031,6 +3057,7 @@
                     </div>
                     <div id="browserLoggedInActions" class="inline-actions" style="display:none">
                         <button class="btn btn-sm" onclick="quickAddFromBrowser()">直接添加账号</button>
+                    </div>
                     </div>
                 </div>
 
@@ -3065,8 +3092,11 @@
                     <div style="display:grid;grid-template-columns:minmax(0,1.15fr) minmax(240px,0.85fr);gap:16px;align-items:stretch">
                         <div style="display:grid;gap:12px">
                             <div class="form-group">
-                                <label>手机访问地址</label>
-                                <input id="mobilePairingBaseUrl" style="width:100%;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.88);color:var(--text);border:1px solid rgba(161,176,197,0.56)" placeholder="http://192.168.3.106:13010">
+                                <label>手机访问地址（支持公网 / 局域网）</label>
+                                <input id="mobilePairingBaseUrl" style="width:100%;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.88);color:var(--text);border:1px solid rgba(161,176,197,0.56)" placeholder="https://bridge.example.com 或 http://192.168.3.106:13010">
+                            </div>
+                            <div id="mobilePairingModeHint" style="font-size:12px;color:var(--text-dim);line-height:1.7;border-radius:14px;padding:12px;background:rgba(245,248,252,0.9);border:1px dashed rgba(161,176,197,0.4)">
+                                跨网络访问时，建议填写公网域名、反向隧道地址或已映射的公网入口。
                             </div>
                             <div id="mobilePairingCandidates" style="font-size:12px;color:var(--text-dim);line-height:1.6">正在识别手机可访问地址...</div>
                             <div id="mobilePairingStatus" style="min-height:64px;border-radius:16px;padding:14px;background:rgba(244,247,251,0.88);border:1px solid rgba(161,176,197,0.24);color:var(--text-dim);line-height:1.7">
@@ -3122,7 +3152,7 @@
                     <button onclick="openRecoveryGuide()" style="padding:7px 16px;border-radius:8px;background:#e67e22;color:#fff;border:none;cursor:pointer;font-size:13px;font-weight:500">🔧 手动恢复（30秒）</button>
                     <button onclick="startAutoRetry()" style="padding:7px 16px;border-radius:8px;background:var(--surface-3);color:var(--text);border:1px solid var(--border);cursor:pointer;font-size:13px">⏳ 等待自动恢复</button>
                 </div>
-                <p style="color:var(--text-muted);font-size:11px;margin:10px 0 0">自动恢复：系统每3分钟自动重试，风控解除后立即连接</p>
+                <p style="color:var(--text-muted);font-size:11px;margin:10px 0 0">自动恢复：系统每10分钟自动重试（最多12次），风控解除后立即连接</p>
             </div>
 
             <!-- Recovery Guide Card -->
@@ -3161,16 +3191,6 @@
 
                 <div class="card" style="margin-bottom:16px">
                     <div class="card-header">
-                        <div class="card-title">🔄 回复模式</div>
-                    </div>
-                    <div style="display:flex;align-items:center;gap:16px;padding:4px 0">
-                        <span id="currentModeLabel" style="font-size:14px">当前：<b>自动</b></span>
-                        <button class="btn btn-sm" id="modeToggleBtn" onclick="toggleMode()">切换为手动</button>
-                    </div>
-                </div>
-
-                <div class="card" style="margin-bottom:16px">
-                    <div class="card-header">
                         <div class="card-title">📋 回复模式</div>
                         <button class="btn btn-sm" onclick="saveStrategy()">保存</button>
                     </div>
@@ -3190,10 +3210,11 @@
                     <div class="card-header">
                         <div>
                             <div class="card-title">🧠 模型配置</div>
-                            <div class="subtitle">交付版默认留空，客户首次使用时再选择厂商、模型和密钥</div>
+                            <div class="subtitle">选择厂商并配置模型和密钥</div>
                         </div>
                         <div class="inline-actions">
                             <button class="btn btn-sm" onclick="validateLLMSettings()">校验连接</button>
+                            <button class="btn btn-sm btn-primary" onclick="saveLLMSettingsDirect()">保存</button>
                             <button class="btn btn-sm" onclick="validateAndSaveLLMSettings()">校验并保存</button>
                         </div>
                     </div>
@@ -3204,64 +3225,35 @@
                                 <select id="llmProvider" onchange="handleProviderChange()">
                                     <option value="">请选择模型厂商</option>
                                 </select>
-                                <div class="field-note">预置国内 6 家常用模型厂商，也支持自定义 OpenAI 兼容接口。</div>
                             </div>
                             <div class="form-group">
                                 <label>模型服务地址</label>
                                 <input id="llmBaseUrl" placeholder="https://api.example.com/v1">
-                                <div class="field-note">选中厂商后会自动带出默认地址，仍可按客户实际网关修改。</div>
                             </div>
                         </div>
                         <div class="ai-grid" style="margin-top:16px">
-                            <div class="surface-panel">
-                                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
-                                    <div>
-                                        <div class="section-chip">快速回复模型</div>
-                                        <div class="field-note" style="margin-top:8px">用于常规问答、首次接待和低延迟回复。</div>
-                                    </div>
-                                    <select id="llmFastMode" onchange="toggleModelInputMode('fast')" style="max-width:140px">
-                                        <option value="preset">下拉选择</option>
-                                        <option value="manual">手动输入</option>
-                                    </select>
-                                </div>
-                                <div class="field-stack">
-                                    <select id="llmFastPreset"></select>
-                                    <input id="llmFastManual" placeholder="手动输入模型名，例如 qwen-plus" style="display:none">
-                                    <div class="inline-actions">
-                                        <button class="btn btn-sm" onclick="addCustomModelOption('fast')">加入常用</button>
-                                        <span class="field-note" id="llmFastHint">会随厂商切换推荐模型。</span>
-                                    </div>
-                                </div>
+                            <div class="form-group">
+                                <label>快速回复模型</label>
+                                <input id="llmFastManual" placeholder="例如 qwen-turbo" list="fastModelSuggestions">
+                                <datalist id="fastModelSuggestions"></datalist>
+                                <select id="llmFastPreset" style="display:none"></select>
+                                <select id="llmFastMode" style="display:none"><option value="manual">手动输入</option></select>
                             </div>
-                            <div class="surface-panel">
-                                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
-                                    <div>
-                                        <div class="section-chip">深度回复模型</div>
-                                        <div class="field-note" style="margin-top:8px">用于议价、复杂咨询和策略型回复。</div>
-                                    </div>
-                                    <select id="llmDeepMode" onchange="toggleModelInputMode('deep')" style="max-width:140px">
-                                        <option value="preset">下拉选择</option>
-                                        <option value="manual">手动输入</option>
-                                    </select>
-                                </div>
-                                <div class="field-stack">
-                                    <select id="llmDeepPreset"></select>
-                                    <input id="llmDeepManual" placeholder="手动输入模型名，例如 deepseek-reasoner" style="display:none">
-                                    <div class="inline-actions">
-                                        <button class="btn btn-sm" onclick="addCustomModelOption('deep')">加入常用</button>
-                                        <span class="field-note" id="llmDeepHint">建议把议价模型和普通回复模型拆开配置。</span>
-                                    </div>
-                                </div>
+                            <div class="form-group">
+                                <label>深度回复模型</label>
+                                <input id="llmDeepManual" placeholder="例如 qwen-plus" list="deepModelSuggestions">
+                                <datalist id="deepModelSuggestions"></datalist>
+                                <select id="llmDeepPreset" style="display:none"></select>
+                                <select id="llmDeepMode" style="display:none"><option value="manual">手动输入</option></select>
                             </div>
                         </div>
                         <div class="ai-grid" style="margin-top:16px">
                             <div class="form-group">
                                 <label>API 密钥</label>
                                 <div class="secret-field">
-                                    <input id="llmApiKey" type="password" placeholder="请输入客户自己的 API Key">
+                                    <input id="llmApiKey" type="password" placeholder="请输入 API Key">
                                     <button class="icon-btn" type="button" id="llmApiKeyToggle" onclick="toggleApiKeyVisibility()" title="显示或隐藏密钥">👁</button>
                                 </div>
-                                <div class="field-note" id="llmApiKeyHint">未填写时不会保存；如果已存在密钥，可点击小眼睛查看明文。</div>
                             </div>
                             <div class="form-group">
                                 <label>当前配置状态</label>
@@ -3414,28 +3406,6 @@
                     </div>
                 </div>
             </div>
-
-            <div class="page" id="page-events">
-                <div class="page-header">
-                    <div>
-                        <h2>待处理事件</h2>
-                        <div class="subtitle">需要人工介入的消息</div>
-                    </div>
-                    <button class="btn" onclick="loadEvents()">刷新</button>
-                </div>
-                <div class="card">
-                    <div class="table-wrap">
-                        <table>
-                            <thead>
-                                <tr><th>类型</th><th>内容</th><th>时间</th><th>操作</th></tr>
-                            </thead>
-                            <tbody id="eventTable">
-                                <tr><td colspan="4" style="text-align:center;color:var(--text-muted)">无待处理事件</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
         </div>
     </div>
 
@@ -3454,6 +3424,90 @@
             <div class="modal-actions">
                 <button class="btn" onclick="closeProductModal()">取消</button>
                 <button class="btn btn-primary" onclick="saveProduct()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="productBatchModal">
+        <div class="modal" style="max-width:980px">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px">
+                <div>
+                    <h3 style="margin-bottom:6px">批量商品操作预览</h3>
+                    <div class="metric-note">支持本地执行、远程立即上下架，以及定时远程执行。远程模式会真实操作闲鱼卖家后台。</div>
+                </div>
+                <div class="badge-row">
+                    <span class="badge badge-blue">按账号隔离校验</span>
+                    <span class="badge badge-orange">执行前先预览</span>
+                </div>
+            </div>
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,0.8fr);gap:12px;margin-top:16px">
+                <div class="form-group" style="margin:0">
+                    <label>执行模式</label>
+                    <select id="productBatchExecutionMode" onchange="handleProductBatchModeChange()">
+                        <option value="local">本地执行</option>
+                        <option value="remote_now">远程立即上下架</option>
+                        <option value="schedule">定时远程执行</option>
+                    </select>
+                </div>
+                <div class="form-group" id="productBatchScheduleField" style="margin:0;display:none">
+                    <label>定时执行时间</label>
+                    <input id="productBatchScheduledAt" type="datetime-local">
+                </div>
+            </div>
+            <div id="productBatchSummary" class="summary-strip" style="margin-top:16px">
+                等待导入模板文件...
+            </div>
+            <div id="productBatchWarnings" class="history-list" style="margin-top:12px"></div>
+            <div class="table-wrap" style="margin-top:16px;max-height:420px">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>行</th>
+                            <th>账号</th>
+                            <th>商品</th>
+                            <th>操作</th>
+                            <th>当前状态</th>
+                            <th>目标价格</th>
+                            <th>校验</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productBatchPreviewTable">
+                        <tr><td colspan="7" style="text-align:center;color:var(--text-muted)">导入模板后会在这里展示预览结果</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="modal-actions">
+                <button class="btn" onclick="closeProductBatchModal()">取消</button>
+                <button class="btn btn-primary" id="productBatchExecuteBtn" onclick="executeProductBatch()" disabled>执行批量操作</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="productScheduleModal">
+        <div class="modal" style="max-width:560px">
+            <h3 style="margin-bottom:8px">创建定时远程任务</h3>
+            <div class="metric-note">到点后后台会尝试在闲鱼卖家后台真实执行上架/下架动作。请先确认该账号的登录态可用。</div>
+            <input type="hidden" id="productScheduleProductId">
+            <div class="summary-strip" style="margin-top:16px">
+                <div class="summary-title" id="productScheduleTitle">未选择商品</div>
+                <div id="productScheduleMeta" class="metric-note" style="margin-top:8px"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:16px">
+                <div class="form-group" style="margin:0">
+                    <label>动作</label>
+                    <select id="productScheduleAction">
+                        <option value="up">上架</option>
+                        <option value="down">下架</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin:0">
+                    <label>执行时间</label>
+                    <input id="productScheduleExecuteAt" type="datetime-local">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn" onclick="closeProductScheduleModal()">取消</button>
+                <button class="btn btn-primary" onclick="createProductSchedule()">创建定时任务</button>
             </div>
         </div>
     </div>
@@ -3575,6 +3629,7 @@
         let _autoRetryTimer = null;
         let _mobilePairingSessionId = null;
         let _mobilePairingPollTimer = null;
+        let MOBILE_PAIRING_META = null;
         let LLM_STATE = {
             catalog: [],
             config: null,
@@ -3586,6 +3641,8 @@
         let NEGOTIATION_RULES_STATE = null;
         let NEGOTIATION_RULES_SERVER_WARNINGS = [];
         let NEGOTIATION_VIEW_MODE = 'simple';
+        let PRODUCT_BATCH_PREVIEW = null;
+        let PRODUCT_SCHEDULE_CONTEXT = null;
         const NEGOTIATION_ACTION_OPTIONS = [
             { value: 'hold', label: '稳价' },
             { value: 'small_concession', label: '小让步' },
@@ -3608,6 +3665,59 @@
             return url;
         }
 
+        function isLikelyPrivateBridgeUrl(raw) {
+            try {
+                const url = new URL(normalizeBridgeUrl(raw));
+                const host = (url.hostname || '').toLowerCase();
+                if (!host || ['127.0.0.1', 'localhost', '0.0.0.0'].includes(host)) return true;
+                if (host.startsWith('10.') || host.startsWith('192.168.') || host.startsWith('169.254.')) return true;
+                if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(host)) return true;
+                return false;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function isLikelyTailnetBridgeUrl(raw) {
+            try {
+                const url = new URL(normalizeBridgeUrl(raw));
+                const host = (url.hostname || '').toLowerCase();
+                if (host.endsWith('.ts.net')) return true;
+                if (/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)) return true;
+                return false;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function isLikelyOpenZitiBridgeUrl(raw) {
+            try {
+                const normalized = normalizeBridgeUrl(raw);
+                const metaUrl = normalizeBridgeUrl(MOBILE_PAIRING_META?.openziti_intercept_url || '');
+                if (metaUrl && normalized === metaUrl) return true;
+                const url = new URL(normalized);
+                const host = (url.hostname || '').toLowerCase();
+                return host.endsWith('.ziti') || host.endsWith('.openziti');
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function readBootstrapConfigFromQuery() {
+            const params = new URLSearchParams(window.location.search);
+            const url = normalizeBridgeUrl(params.get('bridge_url') || '');
+            const token = (params.get('bridge_token') || '').trim();
+            const desktop = params.get('desktop') === '1';
+            if (!token && !desktop) return null;
+            return { url, token, desktop };
+        }
+
+        function clearBootstrapQuery() {
+            if (!window.location.search) return;
+            const cleanUrl = `${window.location.origin}${window.location.pathname}${window.location.hash || ''}`;
+            window.history.replaceState({}, document.title, cleanUrl);
+        }
+
         function escapeHtml(value) {
             return String(value ?? '')
                 .replace(/&/g, '&amp;')
@@ -3615,6 +3725,15 @@
                 .replace(/>/g, '&gt;')
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#39;');
+        }
+
+        function toggleSection(bodyId, arrowId) {
+            const body = document.getElementById(bodyId);
+            const arrow = document.getElementById(arrowId);
+            if (!body) return;
+            const isOpen = body.style.display !== 'none';
+            body.style.display = isOpen ? 'none' : '';
+            if (arrow) arrow.textContent = isOpen ? '▶' : '▼';
         }
 
         function shortId(value) {
@@ -3712,6 +3831,13 @@
             return res.json();
         }
 
+        async function apiBlob(path, opts = {}) {
+            const url = `${BRIDGE_URL}${path}`;
+            const res = await fetch(url, { headers: headers(), ...opts });
+            if (!res.ok) throw new Error(`${res.status}: ${await res.text()}`);
+            return res.blob();
+        }
+
         // ===== Toast =====
         function toast(msg, type = 'success') {
             const el = document.getElementById('toast');
@@ -3726,7 +3852,18 @@
             const urlEl = document.getElementById('bridgeUrl');
             const tokenEl = document.getElementById('bridgeToken');
             const saved = localStorage.getItem('bridge_config');
+            const queryConfig = readBootstrapConfigFromQuery();
             if (saved) { try { const cfg = JSON.parse(saved); if(cfg.url) urlEl.value=cfg.url; if(cfg.token) tokenEl.value=cfg.token; } catch(e){} }
+            if (queryConfig) {
+                if (queryConfig.url) urlEl.value = queryConfig.url;
+                if (queryConfig.token) tokenEl.value = queryConfig.token;
+                clearBootstrapQuery();
+            }
+            // Fallback: use server-injected bootstrap config (same-origin auto-connect)
+            if (window.__BRIDGE_BOOTSTRAP__) {
+                if (!urlEl.value && window.__BRIDGE_BOOTSTRAP__.url) urlEl.value = window.__BRIDGE_BOOTSTRAP__.url;
+                if (!tokenEl.value && window.__BRIDGE_BOOTSTRAP__.token) tokenEl.value = window.__BRIDGE_BOOTSTRAP__.token;
+            }
             urlEl.value = normalizeBridgeUrl(urlEl.value);
             const url = normalizeBridgeUrl(urlEl.value);
             const token = tokenEl.value.trim();
@@ -3777,10 +3914,12 @@
                 // Auto-load data
                 if (page === 'messages') loadMessages();
                 if (page === 'customers') loadCustomers();
-                if (page === 'products') loadProducts();
-                if (page === 'accounts') { loadAccounts(); checkBrowserStatus(); loadMobilePairingMeta(); loadMobileDevices(); }
+                if (page === 'products') {
+                    loadProducts();
+                    loadProductSchedules();
+                }
+                if (page === 'accounts') { loadAccounts(); loadMobilePairingMeta(); loadMobileDevices(); }
                 if (page === 'ai-settings') loadAISettings();
-                if (page === 'events') loadEvents();
             });
         });
 
@@ -3792,8 +3931,6 @@
                 const msgs = await api('/api/messages?limit=1');
                 const convs = await api('/api/conversations?account_id=' + (await getFirstAccountId()));
                 const products = await api('/api/products');
-                const events = await api('/api/events/pending');
-
                 const today = new Date().toISOString().split('T')[0];
                 const allMsgs = await api('/api/messages?limit=200');
                 const todayMsgs = (allMsgs.messages || []).filter(m => m.created_at && m.created_at.startsWith(today));
@@ -3801,28 +3938,6 @@
                 document.getElementById('stat-messages').textContent = todayMsgs.length;
                 document.getElementById('stat-customers').textContent = (convs.conversations || []).length;
                 document.getElementById('stat-products').textContent = products.total || 0;
-                document.getElementById('stat-pending').textContent = events.total || 0;
-
-                // Recent messages
-                const recent = await api('/api/messages?limit=10');
-                const chatList = document.getElementById('recentMessages');
-                if (recent.messages && recent.messages.length > 0) {
-                    chatList.innerHTML = recent.messages.slice(0, 8).map(m => `
-                        <div class="chat-item">
-                            <div class="chat-avatar" style="background:${m.direction === 'inbound' ? 'var(--blue)' : 'var(--accent)'}">
-                                ${m.direction === 'inbound' ? '买' : 'AI'}
-                            </div>
-                            <div class="chat-content">
-                                <div class="chat-name">${escapeHtml(senderDisplayName(m))} ${m.processing_track ? trackBadge(m.processing_track) : ''}</div>
-                                ${renderSegmentBadges(m.customer_segment)}
-                                <div class="chat-text">${escapeHtml(m.content || '')}</div>
-                            </div>
-                            <div class="chat-time">${m.created_at ? m.created_at.substring(11, 16) : ''}</div>
-                        </div>
-                    `).join('');
-                } else {
-                    chatList.innerHTML = '<div style="color:var(--text-muted);text-align:center;padding:20px">暂无消息</div>';
-                }
             } catch (e) {
                 console.error('Dashboard refresh error:', e);
             }
@@ -4031,6 +4146,77 @@
         }
 
         // ===== Products =====
+        function productStatusLabel(status) {
+            if (status === 'active') return '在售';
+            if (status === 'removed') return '已下架';
+            if (status === 'sold') return '已售出';
+            return status || '-';
+        }
+
+        function productStatusBadge(status) {
+            const tone = status === 'active' ? 'green' : status === 'removed' ? 'slate' : 'orange';
+            return `<span class="badge badge-${tone}">${escapeHtml(productStatusLabel(status))}</span>`;
+        }
+
+        function productBatchActionLabel(action) {
+            if (action === 'up') return '上架';
+            if (action === 'down') return '下架';
+            if (action === 'update_price') return '改价';
+            return action || '-';
+        }
+
+        function productScheduleStatusBadge(status) {
+            const toneMap = {
+                pending: 'blue',
+                running: 'orange',
+                success: 'green',
+                failed: 'red',
+                cancelled: 'slate',
+            };
+            const labelMap = {
+                pending: '待执行',
+                running: '执行中',
+                success: '已完成',
+                failed: '失败',
+                cancelled: '已取消',
+            };
+            const tone = toneMap[status] || 'slate';
+            return `<span class="badge badge-${tone}">${escapeHtml(labelMap[status] || status || '-')}</span>`;
+        }
+
+        function productRemoteActionMeta(product) {
+            const isActive = product.status === 'active';
+            return {
+                action: isActive ? 'down' : 'up',
+                label: isActive ? '远程下架' : '远程上架',
+                className: isActive ? 'btn-warning' : 'btn-success',
+            };
+        }
+
+        function toLocalDateTimeValue(date) {
+            const value = date instanceof Date ? date : new Date(date);
+            if (Number.isNaN(value.getTime())) return '';
+            const year = value.getFullYear();
+            const month = String(value.getMonth() + 1).padStart(2, '0');
+            const day = String(value.getDate()).padStart(2, '0');
+            const hour = String(value.getHours()).padStart(2, '0');
+            const minute = String(value.getMinutes()).padStart(2, '0');
+            return `${year}-${month}-${day}T${hour}:${minute}`;
+        }
+
+        function fromLocalDateTimeValue(value) {
+            if (!value) return '';
+            const parsed = new Date(value);
+            if (Number.isNaN(parsed.getTime())) return '';
+            return parsed.toISOString();
+        }
+
+        function defaultScheduleTimeValue(offsetMinutes = 30) {
+            const date = new Date(Date.now() + offsetMinutes * 60 * 1000);
+            date.setSeconds(0, 0);
+            return toLocalDateTimeValue(date);
+        }
+
         async function loadProducts() {
             if (!BRIDGE_URL) return;
             try {
@@ -4039,21 +4225,363 @@
                 if (data.products && data.products.length > 0) {
                     tbody.innerHTML = data.products.map(p => `
                         <tr>
-                            <td><strong>${p.title}</strong></td>
-                            <td>¥${p.price || '-'}</td>
-                            <td>¥${p.cost_price || '-'}</td>
-                            <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.description || '-'}</td>
-                            <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.knowledge || '-'}</td>
                             <td>
-                                <button class="btn btn-sm" onclick="editProduct('${p.id}')">编辑</button>
-                                <button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.id}')">删除</button>
+                                <div class="entity-title">${escapeHtml(p.title || '-')}</div>
+                                <div class="entity-sub" style="font-family:monospace">${escapeHtml(p.item_id || '-')}</div>
+                            </td>
+                            <td>${escapeHtml(p.account_label || p.account_id || '-')}</td>
+                            <td>${productStatusBadge(p.status)}</td>
+                            <td>${p.price != null ? formatCurrency(p.price) : '-'}</td>
+                            <td>${p.cost_price != null ? formatCurrency(p.cost_price) : '-'}</td>
+                            <td style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.description || '-')}</td>
+                            <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(p.knowledge || '-')}</td>
+                            <td class="product-action-cell">
+                                <div class="product-action-row">
+                                    ${p.status === 'active' ? `<button class="btn btn-sm" style="background:#8b5cf6;color:#fff" onclick="executeRemoteProductAction('${p.id}', 'polish', '擦亮')">擦亮</button>` : ''}
+                                    <button class="btn btn-sm ${productRemoteActionMeta(p).className}" onclick="executeRemoteProductAction('${p.id}', '${productRemoteActionMeta(p).action}', '${escapeHtml((productRemoteActionMeta(p).label))}')">${productRemoteActionMeta(p).label}</button>
+                                    ${p.status !== 'active' ? `<button class="btn btn-sm" onclick="openProductScheduleModal('${p.id}', '${encodeURIComponent(p.title || '')}', '${encodeURIComponent(p.account_label || p.account_id || '')}', 'up')">定时上架</button>` : ''}
+                                    <button class="btn btn-sm" onclick="editProduct('${p.id}')">编辑</button>
+                                    <button class="btn btn-sm btn-danger" onclick="deleteProduct('${p.id}')">删除</button>
+                                </div>
                             </td>
                         </tr>
                     `).join('');
                 } else {
-                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-muted)">暂无商品</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-muted)">暂无商品</td></tr>';
                 }
             } catch (e) { toast('加载失败: ' + e.message, 'error'); }
+        }
+
+        async function executeRemoteProductAction(productId, action, label) {
+            if (!confirm(`确定要${label || '执行远程操作'}吗？这会真实操作闲鱼卖家后台。`)) return;
+            try {
+                const result = await api(`/api/products/${productId}/remote-action`, {
+                    method: 'POST',
+                    body: JSON.stringify({ action }),
+                });
+                toast(`${label || '远程操作'}成功`);
+                await loadProducts();
+                await loadProductSchedules();
+                return result;
+            } catch (e) {
+                toast(`${label || '远程操作'}失败: ${e.message}`, 'error');
+                return null;
+            }
+        }
+
+        async function polishAllProducts() {
+            if (!confirm('确定要擦亮所有在售商品吗？每件商品将依次执行擦亮操作。')) return;
+            try {
+                const data = await api('/api/products');
+                const active = (data.products || []).filter(p => p.status === 'active' && p.item_id);
+                if (active.length === 0) { toast('没有在售商品可以擦亮', 'error'); return; }
+                toast(`开始擦亮 ${active.length} 件商品...`);
+                let ok = 0, fail = 0;
+                for (const p of active) {
+                    try {
+                        await api(`/api/products/${p.id}/remote-action`, {
+                            method: 'POST',
+                            body: JSON.stringify({ action: 'polish' }),
+                        });
+                        ok++;
+                    } catch { fail++; }
+                }
+                toast(`擦亮完成：成功 ${ok} 件${fail ? `，失败 ${fail} 件` : ''}`);
+                await loadProducts();
+            } catch (e) { toast('擦亮失败: ' + e.message, 'error'); }
+        }
+
+        function openProductScheduleModal(productId, productTitle, accountLabel, defaultAction = 'up') {
+            const decodedTitle = decodeURIComponent(productTitle || '');
+            const decodedAccount = decodeURIComponent(accountLabel || '');
+            PRODUCT_SCHEDULE_CONTEXT = { productId, productTitle: decodedTitle, accountLabel: decodedAccount };
+            document.getElementById('productScheduleProductId').value = productId;
+            document.getElementById('productScheduleTitle').textContent = decodedTitle || '未命名商品';
+            document.getElementById('productScheduleMeta').textContent = `账号：${decodedAccount || '-'} · 默认动作：${defaultAction === 'down' ? '下架' : '上架'}`;
+            document.getElementById('productScheduleAction').value = defaultAction;
+            document.getElementById('productScheduleExecuteAt').value = defaultScheduleTimeValue(30);
+            document.getElementById('productScheduleModal').classList.add('show');
+        }
+
+        function closeProductScheduleModal() {
+            PRODUCT_SCHEDULE_CONTEXT = null;
+            document.getElementById('productScheduleModal').classList.remove('show');
+        }
+
+        async function createProductSchedule() {
+            const productId = document.getElementById('productScheduleProductId').value;
+            const action = document.getElementById('productScheduleAction').value;
+            const executeAt = fromLocalDateTimeValue(document.getElementById('productScheduleExecuteAt').value);
+            if (!productId) {
+                toast('请先选择商品', 'error');
+                return;
+            }
+            if (!executeAt) {
+                toast('请填写有效的执行时间', 'error');
+                return;
+            }
+            try {
+                await api(`/api/products/${productId}/schedule`, {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        action,
+                        execute_at: executeAt,
+                    }),
+                });
+                toast(`已创建${action === 'down' ? '定时下架' : '定时上架'}任务`);
+                closeProductScheduleModal();
+                await loadProductSchedules();
+            } catch (e) {
+                toast('创建定时任务失败: ' + e.message, 'error');
+            }
+        }
+
+        async function loadProductSchedules() {
+            if (!BRIDGE_URL) return;
+            const tbody = document.getElementById('productScheduleTable');
+            if (!tbody) return;
+            try {
+                const data = await api('/api/products/schedules');
+                if (data.tasks && data.tasks.length > 0) {
+                    tbody.innerHTML = data.tasks.map(task => `
+                        <tr>
+                            <td>
+                                <div class="entity-title">${escapeHtml(formatShortTime(task.execute_at))}</div>
+                                <div class="entity-sub">${task.executed_at ? `完成于 ${escapeHtml(formatShortTime(task.executed_at))}` : '等待执行'}</div>
+                            </td>
+                            <td>
+                                <div class="entity-title">${escapeHtml(task.product_title || '-')}</div>
+                                <div class="entity-sub" style="font-family:monospace">${escapeHtml(task.item_id || '-')}</div>
+                            </td>
+                            <td>${escapeHtml(task.account_label || task.account_id || '-')}</td>
+                            <td>${escapeHtml(productBatchActionLabel(task.action))}</td>
+                            <td>${productScheduleStatusBadge(task.status)}</td>
+                            <td style="max-width:280px">
+                                <div class="entity-sub">${escapeHtml(task.last_error || (task.result_payload && task.result_payload.verification ? `校验：${task.result_payload.verification}` : '暂无结果'))}</div>
+                            </td>
+                            <td>
+                                ${task.status === 'pending' ? `<button class="btn btn-sm btn-danger" onclick="cancelProductSchedule('${task.id}')">取消</button>` : '<span class="entity-sub">-</span>'}
+                            </td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">暂无远程任务</td></tr>';
+                }
+            } catch (e) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--red)">远程任务加载失败</td></tr>';
+            }
+        }
+
+        async function cancelProductSchedule(taskId) {
+            if (!confirm('确定取消这个定时任务吗？')) return;
+            try {
+                await api(`/api/products/schedules/${taskId}`, { method: 'DELETE' });
+                toast('定时任务已取消');
+                await loadProductSchedules();
+            } catch (e) {
+                toast('取消定时任务失败: ' + e.message, 'error');
+            }
+        }
+
+        async function downloadProductBatchTemplate() {
+            try {
+                const blob = await apiBlob('/api/products/batch/template');
+                const href = URL.createObjectURL(blob);
+                const anchor = document.createElement('a');
+                anchor.href = href;
+                anchor.download = 'xianyu-product-batch-template.xlsx';
+                document.body.appendChild(anchor);
+                anchor.click();
+                anchor.remove();
+                URL.revokeObjectURL(href);
+                toast('模板已下载');
+            } catch (e) {
+                toast('模板下载失败: ' + e.message, 'error');
+            }
+        }
+
+        function triggerProductBatchUpload() {
+            const input = document.getElementById('productBatchFileInput');
+            input.value = '';
+            input.click();
+        }
+
+        function readFileAsBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const result = String(reader.result || '');
+                    resolve(result.includes(',') ? result.split(',', 2)[1] : result);
+                };
+                reader.onerror = () => reject(new Error('文件读取失败'));
+                reader.readAsDataURL(file);
+            });
+        }
+
+        async function handleProductBatchFileSelected(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            try {
+                const contentBase64 = await readFileAsBase64(file);
+                const data = await api('/api/products/batch/preview', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        file_name: file.name,
+                        content_base64: contentBase64,
+                    }),
+                });
+                renderProductBatchPreview(data);
+                document.getElementById('productBatchModal').classList.add('show');
+            } catch (e) {
+                toast('批量导入预览失败: ' + e.message, 'error');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        function renderProductBatchPreview(data) {
+            PRODUCT_BATCH_PREVIEW = data;
+            const summary = data.summary || {};
+            const summaryEl = document.getElementById('productBatchSummary');
+            const warningsEl = document.getElementById('productBatchWarnings');
+            const tableEl = document.getElementById('productBatchPreviewTable');
+            const executeBtn = document.getElementById('productBatchExecuteBtn');
+            document.getElementById('productBatchExecutionMode').value = 'local';
+            document.getElementById('productBatchScheduledAt').value = defaultScheduleTimeValue(30);
+            handleProductBatchModeChange();
+
+            summaryEl.innerHTML = `
+                <div class="summary-title">预览摘要</div>
+                <div class="badge-row" style="margin-top:10px">
+                    <span class="badge badge-blue">总行数 ${summary.total_rows || 0}</span>
+                    <span class="badge badge-green">可执行 ${summary.valid_rows || 0}</span>
+                    <span class="badge badge-red">需修正 ${summary.invalid_rows || 0}</span>
+                    <span class="badge badge-slate">上架 ${summary.up_rows || 0}</span>
+                    <span class="badge badge-slate">下架 ${summary.down_rows || 0}</span>
+                    <span class="badge badge-slate">改价 ${summary.update_price_rows || 0}</span>
+                </div>
+            `;
+
+            const warnings = data.warnings || [];
+            warningsEl.innerHTML = warnings.length
+                ? warnings.map(text => `<div class="history-item"><strong>执行提醒</strong><p>${escapeHtml(text)}</p></div>`).join('')
+                : '<div class="history-item"><strong>无额外提醒</strong><p>当前模板校验通过，可以直接执行。</p></div>';
+
+            const rows = data.rows || [];
+            if (rows.length) {
+                tableEl.innerHTML = rows.map(row => `
+                    <tr>
+                        <td>${row.row_number}</td>
+                        <td>
+                            <div class="entity-title">${escapeHtml(row.account_label || '-')}</div>
+                            <div class="entity-sub" style="font-family:monospace">${escapeHtml(row.xianyu_id || row.account_id || '-')}</div>
+                        </td>
+                        <td>
+                            <div class="entity-title">${escapeHtml(row.current_title || row.title || '-')}</div>
+                            <div class="entity-sub" style="font-family:monospace">${escapeHtml(row.item_id || '-')}</div>
+                        </td>
+                        <td>${escapeHtml(productBatchActionLabel(row.action))}</td>
+                        <td>
+                            <div>${productStatusBadge(row.current_status)}</div>
+                            <div class="entity-sub">${row.current_price != null ? formatCurrency(row.current_price) : '-'}</div>
+                        </td>
+                        <td>${row.target_price != null ? formatCurrency(row.target_price) : '-'}</td>
+                        <td>
+                            <div class="badge-row">
+                                <span class="badge badge-${row.valid ? 'green' : 'red'}">${row.valid ? '可执行' : '需修正'}</span>
+                            </div>
+                            ${(row.errors || []).length ? `<div class="entity-sub" style="color:var(--red);margin-top:6px">${escapeHtml(row.errors.join('；'))}</div>` : ''}
+                            ${(row.warnings || []).length ? `<div class="entity-sub" style="margin-top:6px">${escapeHtml(row.warnings.join('；'))}</div>` : ''}
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                tableEl.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text-muted)">模板里没有可识别的数据行</td></tr>';
+            }
+
+            executeBtn.disabled = !(summary.valid_rows > 0);
+            syncProductBatchWarnings();
+        }
+
+        function handleProductBatchModeChange() {
+            const mode = document.getElementById('productBatchExecutionMode').value;
+            const scheduleField = document.getElementById('productBatchScheduleField');
+            const executeBtn = document.getElementById('productBatchExecuteBtn');
+            scheduleField.style.display = mode === 'schedule' ? 'block' : 'none';
+            executeBtn.textContent = mode === 'remote_now'
+                ? '执行远程上下架'
+                : mode === 'schedule'
+                    ? '创建定时任务'
+                    : '执行批量操作';
+            syncProductBatchWarnings();
+        }
+
+        function syncProductBatchWarnings() {
+            const data = PRODUCT_BATCH_PREVIEW;
+            const warningsEl = document.getElementById('productBatchWarnings');
+            if (!warningsEl || !data) return;
+            const mode = document.getElementById('productBatchExecutionMode').value;
+            const warnings = [...(data.warnings || [])];
+            const summary = data.summary || {};
+            if (mode === 'remote_now') {
+                warnings.unshift('远程立即执行会真实操作闲鱼卖家后台，请确认账号登录态正常。');
+            }
+            if (mode === 'schedule') {
+                warnings.unshift('定时模式会为每个可执行商品创建远程任务，到点后后台自动执行。');
+            }
+            if ((mode === 'remote_now' || mode === 'schedule') && (summary.update_price_rows || 0) > 0) {
+                warnings.unshift('远程模式当前仅支持上下架，不支持远程改价；改价行会在执行结果里失败。');
+            }
+            warningsEl.innerHTML = warnings.length
+                ? warnings.map(text => `<div class="history-item"><strong>执行提醒</strong><p>${escapeHtml(text)}</p></div>`).join('')
+                : '<div class="history-item"><strong>无额外提醒</strong><p>当前模板校验通过，可以直接执行。</p></div>';
+        }
+
+        function closeProductBatchModal() {
+            document.getElementById('productBatchModal').classList.remove('show');
+            PRODUCT_BATCH_PREVIEW = null;
+        }
+
+        async function executeProductBatch() {
+            if (!PRODUCT_BATCH_PREVIEW || !Array.isArray(PRODUCT_BATCH_PREVIEW.rows)) {
+                toast('没有可执行的预览结果', 'error');
+                return;
+            }
+
+            const executeBtn = document.getElementById('productBatchExecuteBtn');
+            executeBtn.disabled = true;
+            const mode = document.getElementById('productBatchExecutionMode').value;
+            const scheduledAt = fromLocalDateTimeValue(document.getElementById('productBatchScheduledAt').value);
+            if (mode === 'schedule' && !scheduledAt) {
+                executeBtn.disabled = false;
+                toast('请填写有效的定时执行时间', 'error');
+                return;
+            }
+            executeBtn.textContent = '执行中...';
+            try {
+                const result = await api('/api/products/batch/execute', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        rows: PRODUCT_BATCH_PREVIEW.rows,
+                        execution_mode: mode,
+                        scheduled_at: mode === 'schedule' ? scheduledAt : null,
+                    }),
+                });
+                const actionLabel = mode === 'remote_now'
+                    ? '远程执行完成'
+                    : mode === 'schedule'
+                        ? '定时任务创建完成'
+                        : '批量执行完成';
+                toast(`${actionLabel}：成功 ${result.success_rows || 0} 行，失败 ${result.failed_rows || 0} 行`);
+                closeProductBatchModal();
+                await loadProducts();
+                await loadProductSchedules();
+            } catch (e) {
+                toast('批量执行失败: ' + e.message, 'error');
+            } finally {
+                executeBtn.disabled = false;
+                handleProductBatchModeChange();
+            }
         }
 
         async function syncProducts() {
@@ -4192,20 +4720,48 @@
             if (!BRIDGE_URL) return;
             try {
                 const data = await api('/api/mobile/pairing/meta');
+                MOBILE_PAIRING_META = data;
                 const input = document.getElementById('mobilePairingBaseUrl');
                 const candidatesEl = document.getElementById('mobilePairingCandidates');
+                const hintEl = document.getElementById('mobilePairingModeHint');
                 if (input) {
                     const current = normalizeBridgeUrl(input.value || '');
                     if (!current || current.includes('127.0.0.1') || current.includes('localhost')) {
                         input.value = data.suggested_base_url || '';
                     }
                 }
+                if (hintEl) {
+                    if (data.openziti_bootstrap_ready && data.openziti_intercept_url) {
+                        const bootstrapLabel = data.openziti_bootstrap_method === 'enrollment_jwt' ? 'Enrollment JWT' : 'Identity JSON';
+                        hintEl.innerHTML = `已启用 OpenZiti 跨网模式，当前推荐直接使用 <code>${escapeHtml(data.openziti_intercept_url)}</code> 生成二维码。APP 扫码后会用内置零信任通道接入，不需要和电脑在同一网络。当前引导方式：<code>${escapeHtml(bootstrapLabel)}</code>。`;
+                    } else if (data.openziti_ready && !data.openziti_bootstrap_ready) {
+                        hintEl.innerHTML = '服务端 OpenZiti 已启用，但还没给移动端准备 bootstrap 文件。请补充 <code>XIANYU_OPENZITI_MOBILE_ENROLLMENT_JWT_PATH</code> 或 <code>XIANYU_OPENZITI_MOBILE_IDENTITY_PATH</code> 后再生成跨网二维码。';
+                    } else if (data.public_base_url) {
+                        hintEl.innerHTML = `已配置跨网络访问地址，手机不和电脑在同一网络时请优先使用 <code>${escapeHtml(data.public_base_url)}</code> 生成二维码。`;
+                    } else if (data.tailnet_base_url) {
+                        hintEl.innerHTML = `已检测到 Tailscale 地址 <code>${escapeHtml(data.tailnet_base_url)}</code>。只要手机和电脑都登录同一个 Tailscale 网络，就算不在同一 Wi-Fi 也能访问。`;
+                    } else {
+                        hintEl.innerHTML = '当前只识别到局域网地址。若要把跨网能力做进产品安装包，推荐优先配置 OpenZiti；也可以继续使用公网入口或 Tailscale。';
+                    }
+                }
                 if (candidatesEl) {
-                    const list = (data.base_url_candidates || []).map(url => `<code>${url}</code>`).join(' / ');
-                    candidatesEl.innerHTML = list ? `可用于手机访问的地址：${list}` : '未识别到局域网地址，请手动填写手机可访问的后台地址。';
+                    const candidates = data.base_url_candidates || [];
+                    const list = candidates.map(url => `<code>${escapeHtml(url)}</code>`).join(' / ');
+                    if (data.openziti_bootstrap_ready && data.openziti_intercept_url) {
+                        candidatesEl.innerHTML = list ? `已识别 OpenZiti / 其他候选地址：${list}` : `OpenZiti 地址：<code>${escapeHtml(data.openziti_intercept_url)}</code>`;
+                    } else if (data.public_base_url) {
+                        candidatesEl.innerHTML = list ? `已识别候选地址：${list}` : `公网地址：<code>${escapeHtml(data.public_base_url)}</code>`;
+                    } else if (data.tailnet_base_url) {
+                        candidatesEl.innerHTML = list ? `已识别 Tailscale / 局域网候选地址：${list}` : `Tailscale 地址：<code>${escapeHtml(data.tailnet_base_url)}</code>`;
+                    } else {
+                        candidatesEl.innerHTML = list ? `当前识别到的局域网地址：${list}` : '未识别到局域网地址，请手动填写手机可访问的后台地址。';
+                    }
                 }
             } catch (e) {
                 const candidatesEl = document.getElementById('mobilePairingCandidates');
+                const hintEl = document.getElementById('mobilePairingModeHint');
+                MOBILE_PAIRING_META = null;
+                if (hintEl) hintEl.textContent = '加载访问模式失败，请手动确认手机访问地址。';
                 if (candidatesEl) candidatesEl.textContent = '加载地址失败，请手动填写手机可访问的后台地址';
             }
         }
@@ -4278,7 +4834,19 @@
                 if (qrEl) qrEl.innerHTML = data.qr_svg || '<div style="color:var(--red)">二维码渲染失败</div>';
                 if (statusEl) {
                     const expiresAt = data.expires_at ? new Date(data.expires_at).toLocaleTimeString() : '';
-                    statusEl.innerHTML = `新的关联二维码已生成，APP 扫码后这里会自动更新状态。${expiresAt ? `<br><span style="font-size:12px;color:var(--text-muted)">过期时间：${expiresAt}</span>` : ''}`;
+                    const accessScope = isLikelyOpenZitiBridgeUrl(bridgeUrl)
+                        ? `当前二维码使用的是 OpenZiti 地址，APP 会按内置零信任通道连接。${data.transport_mode === 'openziti' ? '' : '如需真正走 OpenZiti，请检查移动端 bootstrap 配置。'}`
+                        : isLikelyPrivateBridgeUrl(bridgeUrl)
+                        ? '当前二维码使用的是局域网地址，只适合同一 Wi-Fi / 内网。'
+                        : isLikelyTailnetBridgeUrl(bridgeUrl)
+                            ? '当前二维码使用的是 Tailscale 地址，只要手机和电脑都加入同一 Tailnet，就能跨网络访问。'
+                            : '当前二维码使用的是跨网络地址，可用于不同网络访问。';
+                    const networkHint = isLikelyOpenZitiBridgeUrl(bridgeUrl) && data.transport_mode !== 'openziti'
+                        ? '<br><span style="font-size:12px;color:var(--orange)">当前虽然填了 OpenZiti 地址，但后端没有携带可供 APP 引导的 bootstrap 信息，请补充 OpenZiti 移动端配置。</span>'
+                        : !MOBILE_PAIRING_META?.cross_network_ready && isLikelyPrivateBridgeUrl(bridgeUrl)
+                            ? '<br><span style="font-size:12px;color:var(--orange)">如果手机和电脑不在同一网络，建议优先配置 OpenZiti；也可以改填公网域名 / 隧道地址后重新生成。</span>'
+                        : '';
+                    statusEl.innerHTML = `新的关联二维码已生成，APP 扫码后这里会自动更新状态。<br><span style="font-size:12px;color:var(--text-muted)">${accessScope}</span>${networkHint}${expiresAt ? `<br><span style="font-size:12px;color:var(--text-muted)">过期时间：${expiresAt}</span>` : ''}`;
                 }
                 _mobilePairingPollTimer = setInterval(pollMobilePairingStatus, 2000);
                 await loadMobileDevices();
@@ -4455,7 +5023,17 @@
 
         function startAutoRetry() {
             if (_autoRetryTimer) clearInterval(_autoRetryTimer);
+            let retryCount = 0;
+            const maxRetries = 12; // 最多重试12次
             _autoRetryTimer = setInterval(async () => {
+                retryCount++;
+                if (retryCount > maxRetries) {
+                    clearInterval(_autoRetryTimer);
+                    _autoRetryTimer = null;
+                    const statusEl = document.querySelector('.recovery-status');
+                    if (statusEl) statusEl.textContent = '❌ 自动重试已达上限，请手动操作';
+                    return;
+                }
                 try {
                     await api(`/api/accounts/${_riskAccountId}/start`, { method: 'POST' });
                     await new Promise(r => setTimeout(r, 30000));
@@ -4469,7 +5047,7 @@
                         loadAccounts();
                     }
                 } catch (e) { /* silent */ }
-            }, 3 * 60 * 1000);
+            }, 10 * 60 * 1000);
         }
 
         // ===== Events =====
@@ -4683,7 +5261,7 @@
         async function loadAISettings() {
             await loadLLMSettings();
             await loadNegotiationRules();
-            try { const a = await api('/api/accounts'); const acct = (a.accounts||[])[0]; if(acct){ const m=acct.auto_mode||'auto'; document.getElementById('currentModeLabel').innerHTML='当前：<b>'+(m==='auto'?'自动':m==='semi'?'半自动':'手动')+'</b>'; document.getElementById('modeToggleBtn').textContent=m==='auto'?'切换为手动':'切换为自动'; document.getElementById('strategyAutoMode').value=m; } } catch(e){}
+            try { const a = await api('/api/accounts'); const acct = (a.accounts||[])[0]; if(acct){ document.getElementById('strategyAutoMode').value=acct.auto_mode||'auto'; } } catch(e){}
             await loadPrompts();
         }
 
@@ -4731,32 +5309,19 @@
         }
 
         function populateModelInput(track, { providerKey, modelValue, mode }) {
-            const preset = document.getElementById(`llm${track === 'fast' ? 'Fast' : 'Deep'}Preset`);
-            const manual = document.getElementById(`llm${track === 'fast' ? 'Fast' : 'Deep'}Manual`);
-            const modeSelect = document.getElementById(`llm${track === 'fast' ? 'Fast' : 'Deep'}Mode`);
-            modeSelect.value = mode || 'preset';
-            preset.innerHTML = buildModelOptions(track, providerKey, mode === 'manual' ? '' : modelValue);
-            if (!preset.options.length) {
-                preset.innerHTML = '<option value="">请先选择模型厂商</option>';
-            }
-            manual.value = mode === 'manual' ? (modelValue || '') : '';
-            if (mode !== 'manual' && modelValue && ![...preset.options].some(item => item.value === modelValue)) {
-                LLM_STATE.customModelOptions = uniqueValues([...(LLM_STATE.customModelOptions || []), modelValue]);
-                preset.innerHTML = buildModelOptions(track, providerKey, modelValue);
-            }
-            toggleModelInputMode(track);
+            const prefix = track === 'fast' ? 'Fast' : 'Deep';
+            const manual = document.getElementById(`llm${prefix}Manual`);
+            const datalist = document.getElementById(`${track}ModelSuggestions`);
+            const provider = getProviderDefinition(providerKey);
+            const presetModels = provider ? (provider.models?.[track] || []).map(item => item.value) : [];
+            const customOptions = uniqueValues(LLM_STATE.customModelOptions || []);
+            const allValues = uniqueValues([...presetModels, ...customOptions]);
+            datalist.innerHTML = allValues.map(v => `<option value="${escapeHtml(v)}">`).join('');
+            manual.value = modelValue || '';
         }
 
         function toggleModelInputMode(track) {
-            const prefix = track === 'fast' ? 'Fast' : 'Deep';
-            const mode = document.getElementById(`llm${prefix}Mode`).value;
-            const preset = document.getElementById(`llm${prefix}Preset`);
-            const manual = document.getElementById(`llm${prefix}Manual`);
-            preset.style.display = mode === 'manual' ? 'none' : '';
-            manual.style.display = mode === 'manual' ? '' : 'none';
-            if (mode !== 'manual' && !manual.value && preset.value) {
-                manual.value = preset.value;
-            }
+            // Kept as no-op for backward compatibility with callers
         }
 
         function handleProviderChange() {
@@ -4764,8 +5329,8 @@
             const provider = getProviderDefinition(providerKey);
             const baseUrl = document.getElementById('llmBaseUrl');
             baseUrl.value = provider ? (provider.base_url || '') : '';
-            populateModelInput('fast', { providerKey, modelValue: '', mode: document.getElementById('llmFastMode').value || 'preset' });
-            populateModelInput('deep', { providerKey, modelValue: '', mode: document.getElementById('llmDeepMode').value || 'preset' });
+            populateModelInput('fast', { providerKey, modelValue: document.getElementById('llmFastManual').value });
+            populateModelInput('deep', { providerKey, modelValue: document.getElementById('llmDeepManual').value });
             setLLMValidationStatus(providerKey ? '模型厂商已切换，请补充密钥并执行校验。' : '当前未配置模型。请选择厂商、模型并填写密钥后，再执行校验并保存。');
         }
 
@@ -4796,11 +5361,7 @@
 
         function getSelectedModelValue(track) {
             const prefix = track === 'fast' ? 'Fast' : 'Deep';
-            const mode = document.getElementById(`llm${prefix}Mode`).value;
-            if (mode === 'manual') {
-                return document.getElementById(`llm${prefix}Manual`).value.trim();
-            }
-            return document.getElementById(`llm${prefix}Preset`).value.trim();
+            return document.getElementById(`llm${prefix}Manual`).value.trim();
         }
 
         function buildLLMSettingsPayload() {
@@ -4811,8 +5372,8 @@
                 preserve_existing_key: LLM_STATE.hasStoredKey,
                 model_fast: getSelectedModelValue('fast'),
                 model_deep: getSelectedModelValue('deep'),
-                fast_model_mode: document.getElementById('llmFastMode').value,
-                deep_model_mode: document.getElementById('llmDeepMode').value,
+                fast_model_mode: 'manual',
+                deep_model_mode: 'manual',
                 custom_model_options: uniqueValues(LLM_STATE.customModelOptions || []),
             };
         }
@@ -4830,19 +5391,14 @@
                 document.getElementById('llmApiKey').value = '';
                 document.getElementById('llmApiKey').type = 'password';
                 document.getElementById('llmApiKeyToggle').textContent = '👁';
-                document.getElementById('llmApiKey').placeholder = response.has_api_key ? `已保存密钥 ${response.api_key_masked}` : '请输入客户自己的 API Key';
-                document.getElementById('llmApiKeyHint').textContent = response.has_api_key
-                    ? `已保存密钥 ${response.api_key_masked}，点击小眼睛可查看明文。`
-                    : '未填写时不会保存；如果已存在密钥，可点击小眼睛查看明文。';
+                document.getElementById('llmApiKey').placeholder = response.has_api_key ? `已保存密钥 ${response.api_key_masked}` : '请输入 API Key';
                 populateModelInput('fast', {
                     providerKey: response.provider_key || '',
                     modelValue: response.model_fast || '',
-                    mode: response.fast_model_mode || 'preset',
                 });
                 populateModelInput('deep', {
                     providerKey: response.provider_key || '',
                     modelValue: response.model_deep || '',
-                    mode: response.deep_model_mode || 'preset',
                 });
                 const providerLabel = response.provider_name || '未配置';
                 if (response.provider_key) {
@@ -4851,7 +5407,8 @@
                     setLLMValidationStatus('当前未配置模型。请选择厂商、模型并填写密钥后，再执行校验并保存。');
                 }
             } catch (e) {
-                setLLMValidationStatus('加载模型配置失败，请刷新后重试。', 'error');
+                console.error('loadLLMSettings failed:', e, 'BRIDGE_URL:', BRIDGE_URL);
+                setLLMValidationStatus('加载模型配置失败：' + (e.message || '请刷新后重试。'), 'error');
             }
         }
 
@@ -4895,6 +5452,26 @@
 
         function saveLLMSettings() {
             return validateAndSaveLLMSettings();
+        }
+
+        async function saveLLMSettingsDirect() {
+            const payload = buildLLMSettingsPayload();
+            setLLMValidationStatus('正在保存模型配置...');
+            try {
+                const result = await api('/api/settings/llm', {
+                    method: 'POST',
+                    body: JSON.stringify({ ...payload, skip_validation: true }),
+                });
+                LLM_STATE.secretLoaded = false;
+                LLM_STATE.secretVisible = false;
+                document.getElementById('llmApiKey').value = '';
+                setLLMValidationStatus(`保存成功（未校验）。快速模型：${result.model_fast}，深度模型：${result.model_deep}。`, 'success');
+                toast('模型配置已保存');
+                await loadLLMSettings();
+            } catch (e) {
+                setLLMValidationStatus(`保存失败：${e.message}`, 'error');
+                toast('保存失败: ' + e.message, 'error');
+            }
         }
 
         function addCustomModelOption(track) {

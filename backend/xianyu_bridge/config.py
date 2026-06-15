@@ -8,6 +8,7 @@ xianyu-bridge 配置模块
 import os
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,7 +39,7 @@ PROVIDERS: dict[str, dict] = {
     "zhipu": {
         "name": "智谱 GLM（智谱 AI） ",
         "api_key_env": "XIANYU_ZHIPU_API_KEY",
-        "base_url": "https://open.bigmodel.cn/api/paas/v4",
+        "base_url": "https://open.bigmodel.cn/api/coding/paas/v4",
         "models": {
             "fast": "glm-4-flash",  # 1 元/千 tokens/ 2s/次
             "deep": "glm-4-plus",  #  4 元/千 tokens/ 15s/次
@@ -122,6 +123,51 @@ class Settings(BaseSettings):
     bridge_port: int = Field(default=13000, description="Bridge HTTP API 端口")
     bridge_secret: str = Field(default="change-me", description="Bridge API 认证密钥")
     bridge_host: str = Field(default="0.0.0.0", description="Bridge HTTP API 监听地址")
+    bridge_public_base_url: str = Field(
+        default="",
+        description="Public base URL used by remote mobile clients",
+    )
+    cloudflare_tunnel_enabled: bool = Field(
+        default=False,
+        description="Auto-start cloudflared quick tunnel for cross-network mobile access",
+    )
+    openziti_enabled: bool = Field(default=False, description="Enable embedded OpenZiti listener")
+    openziti_service_name: str = Field(default="", description="Hosted OpenZiti service name")
+    openziti_identity_path: str = Field(default="", description="Server OpenZiti identity file path")
+    openziti_bind_host: str = Field(default="127.0.0.1", description="Local bind host for OpenZiti hosted listener")
+    openziti_bind_port: int = Field(default=13090, description="Local bind port for OpenZiti hosted listener")
+    openziti_intercept_scheme: Literal["http", "https"] = Field(
+        default="http",
+        description="Scheme advertised to OpenZiti mobile clients",
+    )
+    openziti_intercept_host: str = Field(
+        default="xianyu-bridge.ziti",
+        description="Intercept hostname advertised to OpenZiti mobile clients",
+    )
+    openziti_intercept_port: int = Field(
+        default=13000,
+        description="Intercept port advertised to OpenZiti mobile clients",
+    )
+    openziti_mobile_identity_path: str = Field(
+        default="",
+        description="Optional mobile OpenZiti identity JSON for QR bootstrap",
+    )
+    openziti_mobile_enrollment_jwt_path: str = Field(
+        default="",
+        description="Optional mobile OpenZiti enrollment JWT for QR bootstrap (file pool fallback)",
+    )
+    openziti_controller_url: str = Field(
+        default="",
+        description="Ziti Controller management API URL for on-demand identity creation (e.g. https://host:8441/edge/management/v1)",
+    )
+    openziti_controller_username: str = Field(
+        default="admin",
+        description="Ziti Controller admin username",
+    )
+    openziti_controller_password: str = Field(
+        default="",
+        description="Ziti Controller admin password",
+    )
     # ========== Cookie 管理 ==========
     cookie_check_interval_hours: int = Field(default=6, description="Cookie 健康检查间隔（小时）")
     cookie_warning_days: int = Field(default=3, description="Cookie 过期前多少天预警")
@@ -157,6 +203,34 @@ class Settings(BaseSettings):
         if len(v) < 32:
             raise ValueError("bridge_secret must at be at least 32 characters.")
         return v
+
+    @field_validator("bridge_public_base_url")
+    @classmethod
+    def validate_bridge_public_base_url(cls, v: str) -> str:
+        value = (v or "").strip().rstrip("/")
+        if not value:
+            return ""
+
+        parsed = urlparse(value)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            raise ValueError("bridge_public_base_url must be a valid http(s) URL.")
+        return value
+
+    @field_validator(
+        "openziti_service_name",
+        "openziti_identity_path",
+        "openziti_bind_host",
+        "openziti_intercept_host",
+        "openziti_mobile_identity_path",
+        "openziti_mobile_enrollment_jwt_path",
+        "openziti_controller_url",
+        "openziti_controller_username",
+        "openziti_controller_password",
+    )
+    @classmethod
+    def strip_openziti_fields(cls, v: str) -> str:
+        return (v or "").strip()
+
     @field_validator("encryption_key")
     @classmethod
     def validate_encryption_key(cls, v: str) -> str:

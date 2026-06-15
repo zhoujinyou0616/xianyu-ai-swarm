@@ -9,6 +9,7 @@ backend_root = Path.cwd()
 packaging_root = backend_root / "packaging" / "windows"
 
 datas = collect_data_files("xianyu_bridge")
+datas += collect_data_files("openziti")
 datas += [
     (str(backend_root / "static"), "static"),
 ]
@@ -16,6 +17,7 @@ datas += [
 hiddenimports = (
     collect_submodules("xianyu_bridge")
     + collect_submodules("uvicorn")
+    + collect_submodules("openziti")
     + [
         "uvicorn.logging",
         "uvicorn.loops.auto",

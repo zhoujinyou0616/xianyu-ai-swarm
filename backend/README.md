@@ -58,6 +58,32 @@ venv\Scripts\python.exe -m pytest tests
 venv\Scripts\python.exe -m xianyu_bridge.main
 ```
 
+## 跨网络访问
+
+如果手机和电脑不在同一个局域网，移动端关联二维码里不能再使用 `192.168.x.x` 这类内网地址。
+
+最省事的方案是直接使用 Tailscale：
+
+- 在电脑和手机都安装并登录 Tailscale，加入同一个 Tailnet
+- 后台会优先识别 `100.x.x.x` 这类 Tailscale 地址
+- 在“移动端关联”页重新生成二维码即可跨网络访问
+
+如果你已经有公网入口，也可以继续走公网模式：
+
+推荐做法：
+
+- 给这台电脑准备一个公网入口，例如域名 + 反向代理、Cloudflare Tunnel、frp，或者路由器端口映射。
+- 在 `.env` 中设置 `XIANYU_BRIDGE_PUBLIC_BASE_URL=https://你的公网域名`
+- 保证这个公网地址最终转发到当前后端监听端口，例如 `13000`
+- 重启后端，再到管理后台的“移动端关联”页重新生成二维码
+
+改造后，系统会：
+
+- 在移动端关联页优先推荐 `XIANYU_BRIDGE_PUBLIC_BASE_URL`
+- 检测到 Tailscale 时优先推荐 Tailnet 地址
+- 生成二维码时优先把跨网络地址写进配对信息
+- 没有配置公网地址时，明确提示“当前只适合局域网访问”
+
 ## Windows 服务打包
 
 如需给 Windows 客户机交付免命令行版本，可执行：

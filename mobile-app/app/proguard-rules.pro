@@ -56,3 +56,18 @@
 
 # Keep AccessibilityService
 -keep class com.zeelin.xianyu.service.** { *; }
+
+# Ziti JVM SDK uses java.net.http (provided by desugaring)
+-dontwarn java.net.http.**
+-keep class java.net.http.** { *; }
+
+# Ziti SDK optional deps
+-dontwarn javax.validation.**
+-dontwarn org.openapitools.jackson.nullable.**
+
+# BouncyCastle (used for manual enrollment CSR generation)
+-keep class org.bouncycastle.pkcs.** { *; }
+-keep class org.bouncycastle.operator.** { *; }
+-keep class org.bouncycastle.asn1.x500.X500Name { *; }
+-keep class org.bouncycastle.asn1.x509.SubjectPublicKeyInfo { *; }
+-dontwarn org.bouncycastle.**
